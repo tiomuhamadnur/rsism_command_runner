@@ -1117,20 +1117,20 @@ implementasikan per fase.
 
 **Tujuan:** Menyiapkan project Rust yang dapat dibangun dan dijalankan.
 
--   [ ] Buat repository project.
--   [ ] Inisialisasi Cargo project.
--   [ ] Tentukan minimum supported Windows version.
--   [ ] Tambahkan eframe/egui.
--   [ ] Tambahkan Tokio.
--   [ ] Tambahkan dependency SSH.
--   [ ] Tambahkan dependency SQLite.
--   [ ] Tambahkan Serde.
--   [ ] Tambahkan tracing.
--   [ ] Tetapkan format error aplikasi.
--   [ ] Tetapkan struktur folder.
--   [ ] Pastikan `cargo check` berhasil.
--   [ ] Pastikan aplikasi GUI kosong dapat dijalankan.
--   [ ] Commit `Cargo.lock`.
+-   [x] Buat repository project.
+-   [x] Inisialisasi Cargo project.
+-   [x] Tentukan minimum supported Windows version.
+-   [x] Tambahkan eframe/egui.
+-   [x] Tambahkan Tokio.
+-   [x] Tambahkan dependency SSH.
+-   [x] Tambahkan dependency SQLite.
+-   [x] Tambahkan Serde.
+-   [x] Tambahkan tracing.
+-   [x] Tetapkan format error aplikasi.
+-   [x] Tetapkan struktur folder.
+-   [x] Pastikan `cargo check` berhasil.
+-   [x] Pastikan aplikasi GUI kosong dapat dijalankan.
+-   [x] Commit `Cargo.lock`.
 
 **Acceptance criteria:** - Aplikasi GUI minimum dapat dibuka di
 Windows. - Tidak ada terminal console yang muncul. - Project dapat
