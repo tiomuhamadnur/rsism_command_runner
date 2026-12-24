@@ -1,0 +1,32 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+
+mod app;
+mod domain;
+mod state;
+mod ui;
+
+use app::RimApp;
+
+fn main() -> domain::errors::AppResult<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+        )
+        .init();
+
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("RIM Command Runner")
+            .with_inner_size([1100.0, 720.0])
+            .with_min_inner_size([800.0, 520.0]),
+        ..Default::default()
+    };
+
+    eframe::run_native(
+        "RIM Command Runner",
+        options,
+        Box::new(|cc| Ok(Box::new(RimApp::new(cc)))),
+    )
+    .map_err(|err| domain::errors::AppError::Ui(err.to_string()))
+}
