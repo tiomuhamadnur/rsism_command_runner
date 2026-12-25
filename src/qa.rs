@@ -127,6 +127,7 @@ mod tests {
     #[test]
     fn selection_counts_none_one_and_all_enabled() {
         let mut state = AppState::new();
+        state.servers[0].selected = true;
         assert_eq!(state.selected_commands().len(), 0);
 
         state.filters.search = "disk".into();

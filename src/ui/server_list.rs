@@ -165,41 +165,53 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                                     );
                                 }
 
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 1.0;
-                                    ui.horizontal(|ui| {
-                                        ui.label(
-                                            RichText::new(&server.name)
-                                                .size(12.5)
-                                                .strong()
-                                                .color(if server.enabled {
-                                                    if server.selected {
-                                                        pal.accent
-                                                    } else {
-                                                        pal.text
-                                                    }
-                                                } else {
-                                                    pal.text_muted
-                                                }),
-                                        );
-                                        if !server.enabled {
+                                // Text/host region handles focus click without overlapping the checkbox
+                                let text_resp = ui
+                                    .vertical(|ui| {
+                                        ui.spacing_mut().item_spacing.y = 1.0;
+                                        ui.horizontal(|ui| {
                                             ui.label(
-                                                RichText::new("Off")
-                                                    .size(10.0)
-                                                    .color(pal.text_muted),
+                                                RichText::new(&server.name)
+                                                    .size(12.5)
+                                                    .strong()
+                                                    .color(if server.enabled {
+                                                        if server.selected {
+                                                            pal.accent
+                                                        } else {
+                                                            pal.text
+                                                        }
+                                                    } else {
+                                                        pal.text_muted
+                                                    }),
                                             );
-                                        }
-                                    });
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "{}@{}:{}",
-                                            server.username, server.host, server.port
-                                        ))
-                                        .size(10.5)
-                                        .monospace()
-                                        .color(pal.text_muted),
-                                    );
-                                });
+                                            if !server.enabled {
+                                                ui.label(
+                                                    RichText::new("Off")
+                                                        .size(10.0)
+                                                        .color(pal.text_muted),
+                                                );
+                                            }
+                                        });
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{}@{}:{}",
+                                                server.username, server.host, server.port
+                                            ))
+                                            .size(10.5)
+                                            .monospace()
+                                            .color(pal.text_muted),
+                                        );
+                                    })
+                                    .response;
+
+                                let click_resp = ui.interact(
+                                    text_resp.rect,
+                                    ui.scope_id().with(("srv_row_focus", &server.id)),
+                                    egui::Sense::click(),
+                                );
+                                if click_resp.clicked() && !busy {
+                                    server_service::select_server(state, server.id.clone());
+                                }
 
                                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                                     let (dot_color, tip) = match server.connection_status {
@@ -215,22 +227,13 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                             });
                         });
 
-                    // Full-row click target for focusing the server
-                    let click_resp = ui.interact(
-                        row_frame.response.rect,
-                        ui.scope_id().with(("srv_row", &server.id)),
-                        egui::Sense::click(),
-                    );
-                    if click_resp.hovered() && !server.selected {
+                    if row_frame.response.hovered() && !server.selected {
                         ui.painter().rect_stroke(
                             row_frame.response.rect,
                             CornerRadius::same(0),
                             Stroke::new(1.0, pal.accent.linear_multiply(0.45)),
                             egui::StrokeKind::Inside,
                         );
-                    }
-                    if click_resp.clicked() && !busy {
-                        server_service::select_server(state, server.id.clone());
                     }
 
                     if idx + 1 < visible.len() {

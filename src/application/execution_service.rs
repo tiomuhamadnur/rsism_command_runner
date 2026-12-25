@@ -46,15 +46,11 @@ impl Drop for ServerBatchJob {
 }
 
 pub fn target_servers_for_run(state: &AppState) -> Vec<String> {
-    let checked = state.selected_servers();
-    if !checked.is_empty() {
-        return checked.into_iter().map(|s| s.id.clone()).collect();
-    }
     state
-        .selected_server()
-        .filter(|s| s.enabled)
-        .map(|s| vec![s.id.clone()])
-        .unwrap_or_default()
+        .selected_servers()
+        .into_iter()
+        .map(|s| s.id.clone())
+        .collect()
 }
 
 pub fn request_run_confirmation(state: &mut AppState) {
@@ -1006,6 +1002,9 @@ mod tests {
     #[test]
     fn request_run_requires_selection() {
         let mut state = AppState::new();
+        request_run_confirmation(&mut state);
+        assert!(state.confirmation.is_none());
+        state.servers[0].selected = true;
         request_run_confirmation(&mut state);
         assert!(state.confirmation.is_none());
         let id = state.server_commands()[0].id.clone();

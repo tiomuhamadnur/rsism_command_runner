@@ -78,26 +78,42 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                     ui.end_row();
 
                     ui.label(RichText::new("Server Scope").strong());
-                    let selected_scope = next
-                        .server_id
-                        .as_deref()
-                        .and_then(|id| {
-                            servers
-                                .iter()
-                                .find(|(sid, _)| sid == id)
-                                .map(|(_, n)| n.as_str())
-                        })
-                        .unwrap_or("Global (All Servers)")
-                        .to_string();
-                    egui::ComboBox::from_id_salt("command_scope")
-                        .selected_text(selected_scope)
-                        .width(220.0)
-                        .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut next.server_id, None, "Global (All Servers)");
-                            for (id, name) in &servers {
-                                ui.selectable_value(&mut next.server_id, Some(id.clone()), name);
-                            }
-                        });
+                    ui.vertical(|ui| {
+                        let mut is_global = next.server_ids.is_empty();
+                        if ui
+                            .checkbox(&mut is_global, "Global (All Selected Servers)")
+                            .changed()
+                            && is_global
+                        {
+                            next.server_ids.clear();
+                        }
+                        if !servers.is_empty() {
+                            ui.horizontal_wrapped(|ui| {
+                                for (id, name) in &servers {
+                                    let mut checked = next.server_ids.contains(id);
+                                    if ui.checkbox(&mut checked, name).changed() {
+                                        if checked {
+                                            if !next.server_ids.contains(id) {
+                                                next.server_ids.push(id.clone());
+                                            }
+                                        } else {
+                                            next.server_ids.retain(|s| s != id);
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                        if !next.server_ids.is_empty() {
+                            ui.label(
+                                RichText::new(format!(
+                                    "Scoped to {} server(s). Uncheck all to make it Global.",
+                                    next.server_ids.len()
+                                ))
+                                .size(10.5)
+                                .color(pal.text_muted),
+                            );
+                        }
+                    });
                     ui.end_row();
 
                     ui.label(RichText::new("Timeout (seconds) *").strong());

@@ -29,10 +29,12 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
     }
 
     let next_order = state.commands.len();
-    let clean_server_id = draft
-        .server_id
-        .clone()
-        .filter(|id| state.servers.iter().any(|s| s.id == *id));
+    let clean_server_ids: Vec<String> = draft
+        .server_ids
+        .iter()
+        .filter(|id| state.servers.iter().any(|s| s.id == **id))
+        .cloned()
+        .collect();
     let clean_tags = draft
         .tag_ids
         .iter()
@@ -46,7 +48,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
 
     if let Some(id) = draft.editing_id.clone() {
         if let Some(command) = state.commands.iter_mut().find(|c| c.id == id) {
-            command.server_id = clean_server_id;
+            command.set_server_scope(clean_server_ids);
             command.name = name;
             command.description = draft.description.trim().to_string();
             command.command_text = command_text;
@@ -62,7 +64,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
         }
     } else {
         let mut command = Command::new(
-            clean_server_id,
+            None,
             name,
             draft.description.trim().to_string(),
             command_text,
@@ -72,6 +74,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
             clean_category,
             clean_tags,
         );
+        command.set_server_scope(clean_server_ids);
         command.selected = false;
         state.log(LogLevel::Info, format!("Command '{}' added.", command.name));
         state.commands.push(command);
@@ -303,6 +306,8 @@ mod tests {
     #[test]
     fn select_visible_respects_filter() {
         let mut state = AppState::new();
+        assert_eq!(state.visible_commands().len(), 0);
+        state.servers[0].selected = true;
         state.filters.search = "disk".into();
         assert_eq!(state.visible_commands().len(), 1);
         select_visible(&mut state, true, false);

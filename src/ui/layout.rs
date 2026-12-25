@@ -114,6 +114,23 @@ fn show_header(state: &mut AppState, ui: &mut egui::Ui) {
                 vault_service::lock_vault(state);
             }
 
+            if state.vault.is_unlocked()
+                && ui
+                    .add(secondary_button(&ctx, "Change Password"))
+                    .on_hover_text("Change master password and re-encrypt saved SSH credentials")
+                    .clicked()
+            {
+                vault_service::open_change_password(state);
+            }
+
+            if ui
+                .add_enabled(!state.is_busy(), crate::ui::danger_button(&ctx, "Reset DB"))
+                .on_hover_text("Delete all database data and start fresh")
+                .clicked()
+            {
+                vault_service::open_reset_database(state);
+            }
+
             let (vault_label, vfg, vbg) = match state.vault {
                 VaultState::Setup => ("Vault: Setup", pal.warning, pal.warning_soft),
                 VaultState::Locked => ("Vault: Locked", pal.danger, pal.danger_soft),

@@ -80,6 +80,72 @@ pub fn unlock(conn: &Connection, master: &str) -> AppResult<CredentialStore> {
     }
 }
 
+/// Verifies `current_master`, re-encrypts every stored server password with a new
+/// random salt/key derived from `new_master`, and updates the verifier atomically.
+pub fn change_master(
+    conn: &Connection,
+    current_master: &str,
+    new_master: &str,
+) -> AppResult<CredentialStore> {
+    if new_master.len() < 8 {
+        return Err(AppError::Credential(
+            "New master password must be at least 8 characters.".to_string(),
+        ));
+    }
+    let old_store = unlock(conn, current_master)?;
+
+    // Collect and decrypt all existing server credentials using the old key.
+    let mut decrypted: Vec<(String, String)> = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT id, credential_blob, credential_nonce FROM servers
+             WHERE credential_blob IS NOT NULL AND credential_nonce IS NOT NULL",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, Vec<u8>>(1)?,
+                row.get::<_, Vec<u8>>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, blob, nonce) = row?;
+            let plain = old_store.decrypt_credential(&blob, &nonce)?;
+            decrypted.push((id, plain));
+        }
+    }
+
+    let new_salt = encryption::generate_salt()?;
+    let new_key = encryption::derive_key(new_master, &new_salt)?;
+    let new_store = CredentialStore { key: new_key };
+    let (new_verifier_ct, new_verifier_nonce) =
+        encryption::encrypt(&new_store.key, encryption::VERIFIER_MARKER)?;
+    let ts = now_iso();
+
+    let tx = conn.unchecked_transaction()?;
+    for (id, mut plain) in decrypted {
+        let (ct, nonce) = new_store.encrypt_credential(&plain)?;
+        zeroize::Zeroize::zeroize(&mut plain);
+        tx.execute(
+            "UPDATE servers SET credential_blob=?2, credential_nonce=?3, updated_at=?4 WHERE id=?1",
+            params![id, ct, nonce, ts],
+        )?;
+    }
+    tx.execute(
+        "UPDATE credential_meta
+         SET verifier_salt=?1, verifier_nonce=?2, verifier_ciphertext=?3, updated_at=?4
+         WHERE id=1",
+        params![
+            new_salt.as_slice(),
+            new_verifier_nonce.as_slice(),
+            new_verifier_ct,
+            ts
+        ],
+    )?;
+    tx.commit()?;
+    Ok(new_store)
+}
+
 impl CredentialStore {
     pub fn encrypt_credential(&self, plaintext: &str) -> AppResult<(Vec<u8>, Vec<u8>)> {
         let (ciphertext, nonce) = encryption::encrypt(&self.key, plaintext.as_bytes())?;

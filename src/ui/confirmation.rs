@@ -212,7 +212,7 @@ fn show_delete_server_confirmation(ui: &mut egui::Ui, state: &mut AppState, serv
     let command_count = state
         .commands
         .iter()
-        .filter(|c| c.server_id.as_deref() == Some(server_id))
+        .filter(|c| c.server_ids.len() == 1 && c.server_ids[0] == server_id)
         .count();
 
     ui.heading(RichText::new("Delete Server").size(16.0).color(pal.text));

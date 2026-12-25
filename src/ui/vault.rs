@@ -243,15 +243,22 @@ pub fn show_screen(ui: &mut egui::Ui, state: &mut AppState) {
                     });
 
                 ui.add_space(14.0);
-                ui.horizontal(|ui| {
-                    ui.set_max_width(Vec2::new(card_w, 20.0).x);
-                    ui.label(RichText::new("Developed by").size(11.0).color(pal.text_muted));
-                    ui.add(
-                        egui::Hyperlink::from_label_and_url(
-                            RichText::new(AUTHOR_NAME).size(11.0).strong(),
-                            LINKEDIN_URL,
-                        )
-                        .open_in_new_tab(true),
+                // Centered footer row on login screen
+                ui.vertical_centered(|ui| {
+                    ui.allocate_ui_with_layout(
+                        Vec2::new(card_w, 20.0),
+                        Layout::left_to_right(egui::Align::Center).with_main_justify(false).with_main_align(egui::Align::Center),
+                        |ui| {
+                            ui.spacing_mut().item_spacing.x = 5.0;
+                            ui.label(RichText::new("Developed by").size(11.0).color(pal.text_muted));
+                            ui.add(
+                                egui::Hyperlink::from_label_and_url(
+                                    RichText::new(AUTHOR_NAME).size(11.0).strong(),
+                                    LINKEDIN_URL,
+                                )
+                                .open_in_new_tab(true),
+                            );
+                        },
                     );
                 });
             });
@@ -285,4 +292,185 @@ fn show_error_card(ui: &mut egui::Ui, message: &str) {
                 .color(pal.text_muted),
         );
     });
+}
+
+pub fn show_change_password_modal(ctx: &egui::Context, state: &mut AppState) {
+    let Some(mut draft) = state.change_password_draft.clone() else {
+        return;
+    };
+    let pal = p(ctx);
+    egui::Modal::new(egui::Id::unique("change_master_pw_modal"))
+        .frame(crate::ui::modal_frame(ctx))
+        .backdrop_color(egui::Color32::from_black_alpha(80))
+        .show(ctx, |ui| {
+            ui.set_width(380.0);
+            ui.heading(
+                RichText::new("Change Master Password")
+                    .size(16.0)
+                    .color(pal.text),
+            );
+            ui.add_space(4.0);
+            h_rule(ui);
+            ui.add_space(10.0);
+            ui.label(
+                RichText::new(
+                    "All saved SSH credentials will be automatically re-encrypted with your new master password.",
+                )
+                .size(11.5)
+                .color(pal.text_muted),
+            );
+            ui.add_space(10.0);
+
+            let field_w = ui.available_width();
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("Current Password").size(12.0).strong());
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    let lbl = if draft.show_passwords { "Hide" } else { "Show" };
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new(lbl).size(11.0).color(pal.accent))
+                                .fill(egui::Color32::TRANSPARENT)
+                                .stroke(Stroke::NONE),
+                        )
+                        .clicked()
+                    {
+                        draft.show_passwords = !draft.show_passwords;
+                    }
+                });
+            });
+            ui.add_sized(
+                [field_w, 32.0],
+                egui::TextEdit::singleline(&mut draft.current)
+                    .password(!draft.show_passwords)
+                    .hint_text("Enter current master password"),
+            );
+
+            ui.add_space(8.0);
+            ui.label(RichText::new("New Password").size(12.0).strong());
+            ui.add_sized(
+                [field_w, 32.0],
+                egui::TextEdit::singleline(&mut draft.new_password)
+                    .password(!draft.show_passwords)
+                    .hint_text("Minimum 8 characters"),
+            );
+
+            ui.add_space(8.0);
+            ui.label(RichText::new("Confirm New Password").size(12.0).strong());
+            ui.add_sized(
+                [field_w, 32.0],
+                egui::TextEdit::singleline(&mut draft.confirm)
+                    .password(!draft.show_passwords)
+                    .hint_text("Re-enter new master password"),
+            );
+
+            if let Some(error) = &draft.error {
+                ui.add_space(8.0);
+                ui.label(RichText::new(error).size(12.0).strong().color(pal.danger));
+            }
+
+            ui.add_space(12.0);
+            h_rule(ui);
+            ui.add_space(8.0);
+
+            let mut cancelled = false;
+            let mut submit = false;
+            ui.horizontal(|ui| {
+                if ui.add(crate::ui::secondary_button(ctx, "Cancel")).clicked() {
+                    cancelled = true;
+                }
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(primary_button(ctx, "Update Password")).clicked() {
+                        submit = true;
+                    }
+                });
+            });
+
+            if cancelled {
+                state.change_password_draft = None;
+            } else if submit {
+                state.change_password_draft = Some(draft);
+                vault_service::submit_change_password(state);
+            } else {
+                state.change_password_draft = Some(draft);
+            }
+        });
+}
+
+pub fn show_reset_database_modal(ctx: &egui::Context, state: &mut AppState) {
+    let Some(mut draft) = state.reset_db_draft.clone() else {
+        return;
+    };
+    let pal = p(ctx);
+    egui::Modal::new(egui::Id::unique("reset_database_modal"))
+        .frame(crate::ui::modal_frame(ctx))
+        .backdrop_color(egui::Color32::from_black_alpha(90))
+        .show(ctx, |ui| {
+            ui.set_width(410.0);
+            ui.heading(RichText::new("Reset All Data").size(16.0).color(pal.danger));
+            ui.add_space(4.0);
+            h_rule(ui);
+            ui.add_space(10.0);
+
+            Frame::NONE
+                .fill(pal.danger_soft)
+                .stroke(Stroke::new(1.0, pal.danger_border))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(10.0)
+                .show(ui, |ui| {
+                    ui.label(
+                        RichText::new(
+                            "This permanently deletes ALL servers, saved SSH passwords, commands, categories, tags, host keys, execution history, and your master password. The app will return to a completely empty first-time setup.",
+                        )
+                        .size(12.0)
+                        .color(pal.danger),
+                    );
+                });
+
+            ui.add_space(10.0);
+            ui.label(
+                RichText::new("Type RESET (uppercase) to confirm:")
+                    .size(12.0)
+                    .strong(),
+            );
+            ui.add_space(3.0);
+            ui.add_sized(
+                [ui.available_width(), 32.0],
+                egui::TextEdit::singleline(&mut draft.confirm_text).hint_text("RESET"),
+            );
+
+            if let Some(error) = &draft.error {
+                ui.add_space(6.0);
+                ui.label(RichText::new(error).size(12.0).strong().color(pal.danger));
+            }
+
+            ui.add_space(12.0);
+            h_rule(ui);
+            ui.add_space(8.0);
+
+            let confirmed = draft.confirm_text.trim() == "RESET";
+            let mut cancelled = false;
+            let mut submit = false;
+            ui.horizontal(|ui| {
+                if ui.add(crate::ui::secondary_button(ctx, "Cancel")).clicked() {
+                    cancelled = true;
+                }
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add_enabled(confirmed, crate::ui::danger_button(ctx, "Reset All Data"))
+                        .clicked()
+                    {
+                        submit = true;
+                    }
+                });
+            });
+
+            if cancelled {
+                state.reset_db_draft = None;
+            } else if submit {
+                state.reset_db_draft = Some(draft);
+                vault_service::submit_reset_database(state);
+            } else {
+                state.reset_db_draft = Some(draft);
+            }
+        });
 }

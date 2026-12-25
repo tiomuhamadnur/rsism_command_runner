@@ -38,8 +38,11 @@ impl Tag {
 #[derive(Clone, Debug)]
 pub struct Command {
     pub id: String,
+    /// Legacy single-server field kept in sync with `server_ids.first()` for compatibility.
     /// `None` means global command usable on all selected servers.
     pub server_id: Option<String>,
+    /// Multi-server scope. Empty means Global (applies to all selected servers).
+    pub server_ids: Vec<String>,
     pub name: String,
     pub description: String,
     pub command_text: String,
@@ -64,9 +67,11 @@ impl Command {
         category_id: Option<String>,
         tag_ids: Vec<String>,
     ) -> Self {
+        let server_ids = server_id.iter().cloned().collect();
         Self {
             id: Uuid::new_v4().to_string(),
             server_id,
+            server_ids,
             name,
             description,
             command_text,
@@ -79,16 +84,19 @@ impl Command {
         }
     }
 
+    pub fn set_server_scope(&mut self, mut server_ids: Vec<String>) {
+        server_ids.dedup();
+        self.server_id = server_ids.first().cloned();
+        self.server_ids = server_ids;
+    }
+
     #[allow(dead_code)]
     pub fn is_global(&self) -> bool {
-        self.server_id.is_none()
+        self.server_ids.is_empty()
     }
 
     pub fn applies_to_server(&self, server_id: &str) -> bool {
-        match self.server_id.as_deref() {
-            None => true,
-            Some(id) => id == server_id,
-        }
+        self.server_ids.is_empty() || self.server_ids.iter().any(|id| id == server_id)
     }
 
     pub fn matches_filter(

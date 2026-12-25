@@ -15,19 +15,38 @@ pub fn list(conn: &Connection, server_id: Option<&str>) -> AppResult<Vec<Command
         }
     }
 
+    let mut servers_by_command: HashMap<String, Vec<String>> = HashMap::new();
+    {
+        let mut stmt =
+            conn.prepare("SELECT command_id, server_id FROM command_servers ORDER BY server_id")?;
+        let rows =
+            stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+        for row in rows {
+            let (command_id, sid) = row?;
+            servers_by_command.entry(command_id).or_default().push(sid);
+        }
+    }
+
     let mut stmt = conn.prepare(
         "SELECT id, server_id, name, description, command_text, timeout_seconds, sort_order, enabled, category_id
          FROM commands
-         WHERE (?1 IS NULL OR server_id = ?1)
          ORDER BY sort_order, name",
     )?;
-    let rows = stmt.query_map(params![server_id], |row| {
+    let rows = stmt.query_map([], |row| {
         let enabled: i64 = row.get(7)?;
         let id: String = row.get(0)?;
+        let legacy_server_id: Option<String> = row.get(1)?;
+        let mut server_ids = servers_by_command.get(&id).cloned().unwrap_or_default();
+        if server_ids.is_empty()
+            && let Some(sid) = &legacy_server_id
+        {
+            server_ids.push(sid.clone());
+        }
         let tag_ids = tags_by_command.get(&id).cloned().unwrap_or_default();
         Ok(Command {
             id,
-            server_id: row.get(1)?,
+            server_id: server_ids.first().cloned(),
+            server_ids,
             name: row.get(2)?,
             description: row.get(3)?,
             command_text: row.get(4)?,
@@ -41,19 +60,26 @@ pub fn list(conn: &Connection, server_id: Option<&str>) -> AppResult<Vec<Command
     })?;
     let mut out = Vec::new();
     for row in rows {
-        out.push(row?);
+        let cmd = row?;
+        if let Some(sid) = server_id
+            && !cmd.server_ids.iter().any(|s| s == sid)
+        {
+            continue;
+        }
+        out.push(cmd);
     }
     Ok(out)
 }
 
 pub fn insert(conn: &Connection, command: &Command) -> AppResult<()> {
     let ts = now_iso();
+    let legacy_server_id = command.server_ids.first().cloned();
     conn.execute(
         "INSERT INTO commands (id, server_id, name, description, command_text, timeout_seconds, sort_order, enabled, category_id, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)",
         params![
             command.id,
-            command.server_id,
+            legacy_server_id,
             command.name,
             command.description,
             command.command_text,
@@ -65,15 +91,18 @@ pub fn insert(conn: &Connection, command: &Command) -> AppResult<()> {
         ],
     )?;
     replace_tags(conn, &command.id, &command.tag_ids)?;
+    replace_servers(conn, &command.id, &command.server_ids)?;
     Ok(())
 }
 
 pub fn update(conn: &Connection, command: &Command) -> AppResult<()> {
+    let legacy_server_id = command.server_ids.first().cloned();
     conn.execute(
-        "UPDATE commands SET name=?2, description=?3, command_text=?4, timeout_seconds=?5, sort_order=?6, enabled=?7, category_id=?8, updated_at=?9
+        "UPDATE commands SET server_id=?2, name=?3, description=?4, command_text=?5, timeout_seconds=?6, sort_order=?7, enabled=?8, category_id=?9, updated_at=?10
          WHERE id=?1",
         params![
             command.id,
+            legacy_server_id,
             command.name,
             command.description,
             command.command_text,
@@ -85,6 +114,7 @@ pub fn update(conn: &Connection, command: &Command) -> AppResult<()> {
         ],
     )?;
     replace_tags(conn, &command.id, &command.tag_ids)?;
+    replace_servers(conn, &command.id, &command.server_ids)?;
     Ok(())
 }
 
@@ -102,6 +132,20 @@ pub fn replace_tags(conn: &Connection, command_id: &str, tag_ids: &[String]) -> 
         conn.execute(
             "INSERT OR IGNORE INTO command_tags (command_id, tag_id) VALUES (?1, ?2)",
             params![command_id, tag_id],
+        )?;
+    }
+    Ok(())
+}
+
+pub fn replace_servers(conn: &Connection, command_id: &str, server_ids: &[String]) -> AppResult<()> {
+    conn.execute(
+        "DELETE FROM command_servers WHERE command_id=?1",
+        params![command_id],
+    )?;
+    for server_id in server_ids {
+        conn.execute(
+            "INSERT OR IGNORE INTO command_servers (command_id, server_id) VALUES (?1, ?2)",
+            params![command_id, server_id],
         )?;
     }
     Ok(())

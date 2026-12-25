@@ -60,7 +60,8 @@ pub fn sync_state(
 ) -> AppResult<()> {
     let tx = conn.unchecked_transaction()?;
     tx.execute_batch(
-        "DELETE FROM command_tags;
+        "DELETE FROM command_servers;
+         DELETE FROM command_tags;
          DELETE FROM commands;
          DELETE FROM tags;
          DELETE FROM categories;",

@@ -299,10 +299,46 @@ impl ServerDraft {
     }
 }
 
+#[derive(Clone, Default)]
+pub struct ChangePasswordDraft {
+    pub current: String,
+    pub new_password: String,
+    pub confirm: String,
+    pub show_passwords: bool,
+    pub error: Option<String>,
+}
+
+impl fmt::Debug for ChangePasswordDraft {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChangePasswordDraft")
+            .field("current", &"[REDACTED]")
+            .field("new_password", &"[REDACTED]")
+            .field("confirm", &"[REDACTED]")
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+impl Drop for ChangePasswordDraft {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.current.zeroize();
+        self.new_password.zeroize();
+        self.confirm.zeroize();
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct ResetDatabaseDraft {
+    pub confirm_text: String,
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct CommandDraft {
     pub editing_id: Option<String>,
-    pub server_id: Option<String>,
+    /// Empty means Global (applies to all selected servers).
+    pub server_ids: Vec<String>,
     pub name: String,
     pub description: String,
     pub command_text: String,
@@ -317,7 +353,7 @@ impl CommandDraft {
     pub fn create() -> Self {
         Self {
             editing_id: None,
-            server_id: None,
+            server_ids: Vec::new(),
             name: String::new(),
             description: String::new(),
             command_text: String::new(),
@@ -332,7 +368,7 @@ impl CommandDraft {
     pub fn from_command(command: &Command) -> Self {
         Self {
             editing_id: Some(command.id.clone()),
-            server_id: command.server_id.clone(),
+            server_ids: command.server_ids.clone(),
             name: command.name.clone(),
             description: command.description.clone(),
             command_text: command.command_text.clone(),
@@ -415,6 +451,8 @@ pub struct AppState {
     pub db: Option<Connection>,
     pub vault: VaultState,
     pub vault_draft: VaultDraft,
+    pub change_password_draft: Option<ChangePasswordDraft>,
+    pub reset_db_draft: Option<ResetDatabaseDraft>,
     pub test_receiver: Option<mpsc::Receiver<TestConnectionOutcome>>,
     pub test_pending: usize,
     pub host_key_prompt: Option<HostKeyPrompt>,
@@ -460,6 +498,8 @@ impl AppState {
             db: None,
             vault: VaultState::Locked,
             vault_draft: VaultDraft::default(),
+            change_password_draft: None,
+            reset_db_draft: None,
             test_receiver: None,
             test_pending: 0,
             host_key_prompt: None,
@@ -697,23 +737,20 @@ impl AppState {
         let checked_ids: Vec<&str> = self
             .servers
             .iter()
-            .filter(|s| s.selected)
+            .filter(|s| s.selected && s.enabled)
             .map(|s| s.id.as_str())
             .collect();
+        if checked_ids.is_empty() {
+            return Vec::new();
+        }
         let mut items: Vec<&Command> = self
             .commands
             .iter()
-            .filter(|c| match c.server_id.as_deref() {
-                None => true,
-                Some(id) => {
-                    if !checked_ids.is_empty() {
-                        checked_ids.contains(&id)
-                    } else if let Some(active) = self.selected_server_id.as_deref() {
-                        id == active
-                    } else {
-                        true
-                    }
-                }
+            .filter(|c| {
+                c.server_ids.is_empty()
+                    || c.server_ids
+                        .iter()
+                        .any(|sid| checked_ids.contains(&sid.as_str()))
             })
             .collect();
         items.sort_by_key(|c| (c.sort_order, c.name.clone()));
@@ -828,6 +865,7 @@ mod tests {
     #[test]
     fn filters_do_not_change_selection() {
         let mut state = AppState::new();
+        state.servers[0].selected = true;
         let first_id = state.server_commands()[0].id.clone();
         let cmd = state.commands.iter_mut().find(|c| c.id == first_id).unwrap();
         cmd.selected = true;
@@ -843,6 +881,7 @@ mod tests {
     #[test]
     fn disabled_command_is_never_selected_for_run() {
         let mut state = AppState::new();
+        state.servers[0].selected = true;
         for cmd in &mut state.commands {
             cmd.selected = true;
         }

@@ -1,11 +1,12 @@
 use crate::application::{command_service, connection_service, execution_service};
+use crate::domain::command::Command;
 use crate::domain::execution::LogLevel;
 use crate::state::AppState;
 use crate::ui::{
     IconKind, badge, card_frame, compact_button, danger_button, draw_check_icon, h_rule,
     icon_button, p, primary_button, secondary_button, table_frame,
 };
-use egui::{Frame, Layout, RichText};
+use egui::{Color32, Frame, Layout, RichText};
 
 pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
     let ctx = ui.ctx().clone();
@@ -66,9 +67,9 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
         // Row 2: Batch execution summary + concurrency + primary Run CTA
         ui.horizontal_wrapped(|ui| {
             let summary_text = if target_count == 0 {
-                "Select at least 1 server".to_string()
+                "Select at least 1 server on the left".to_string()
             } else if selected_cmd_count == 0 {
-                format!("{target_count} server(s) ready  |  check commands or enter a quick command")
+                format!("{target_count} server(s) selected  |  check commands or enter a quick command")
             } else {
                 format!("{selected_cmd_count} command(s) x {target_count} server(s) = {total_tasks} task(s)")
             };
@@ -158,9 +159,12 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
         show_filters_toolbar(ui, state, busy, compact);
         ui.add_space(6.0);
 
-        let ordered: Vec<crate::domain::command::Command> =
-            state.visible_commands().into_iter().cloned().collect();
-        let total_avail = state.server_commands().len();
+        let checked_servers: Vec<(String, String)> = state
+            .selected_servers()
+            .into_iter()
+            .map(|s| (s.id.clone(), s.name.clone()))
+            .collect();
+        let ordered: Vec<Command> = state.visible_commands().into_iter().cloned().collect();
 
         table_frame(&ctx).show(ui, |ui| {
             // Table Header
@@ -180,8 +184,8 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                         } else {
                             let action_w = 136.0;
                             let timeout_w = 56.0;
-                            let scope_w = 88.0;
-                            let cat_w = 130.0;
+                            let scope_w = 110.0;
+                            let cat_w = 120.0;
                             let rest = (avail - action_w - timeout_w - scope_w - cat_w - 32.0).max(180.0);
                             let name_w = (rest * 0.38).max(100.0);
                             let cmd_w = (rest * 0.62).max(120.0);
@@ -202,14 +206,27 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                 .max_height((max_height - 62.0).max(60.0))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
+                    if checked_servers.is_empty() {
+                        ui.add_space(24.0);
+                        ui.vertical_centered(|ui| {
+                            ui.label(
+                                RichText::new("Select one or more servers on the left to view matching commands.")
+                                    .size(12.5)
+                                    .color(pal.text_muted),
+                            );
+                        });
+                        ui.add_space(24.0);
+                        return;
+                    }
+
                     if ordered.is_empty() {
                         ui.add_space(20.0);
                         ui.vertical_centered(|ui| {
                             ui.label(
-                                RichText::new(if total_avail == 0 {
+                                RichText::new(if state.commands.is_empty() {
                                     "No commands yet. Click '+ Command' to add one."
                                 } else {
-                                    "No commands match the current filter."
+                                    "No commands match the selected server(s) or filter."
                                 })
                                 .size(12.0)
                                 .color(pal.text_muted),
@@ -219,199 +236,273 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                         return;
                     }
 
-                    for (idx, item) in ordered.iter().enumerate() {
-                        let scope_label = match item.server_id.as_deref() {
-                            None => "Global".to_string(),
-                            Some(sid) => state.server_name(sid).unwrap_or("Server").to_string(),
-                        };
-                        let is_global = item.server_id.is_none();
-                        let cat_name = state
-                            .category_name(item.category_id.as_deref())
-                            .map(str::to_string);
-                        let tag_names: Vec<String> = state
-                            .tag_names(&item.tag_ids)
-                            .into_iter()
-                            .map(str::to_string)
+                    // Group 1: Global commands (empty server_ids)
+                    let global_cmds: Vec<&Command> = ordered
+                        .iter()
+                        .filter(|c| c.server_ids.is_empty())
+                        .collect();
+                    if !global_cmds.is_empty() {
+                        group_header(
+                            ui,
+                            "Global (All Selected Servers)",
+                            global_cmds.len(),
+                            pal.success,
+                            pal.success_soft,
+                        );
+                        for (idx, item) in global_cmds.iter().enumerate() {
+                            render_command_row(ui, state, item, "Global", true, idx, busy, compact);
+                            if idx + 1 < global_cmds.len() {
+                                h_rule(ui);
+                            }
+                        }
+                    }
+
+                    // Group 2+: One group per checked server that has scoped commands
+                    // (Multi-server commands appear under each checked server they belong to.)
+                    for (srv_id, srv_name) in &checked_servers {
+                        let srv_cmds: Vec<&Command> = ordered
+                            .iter()
+                            .filter(|c| c.server_ids.iter().any(|id| id == srv_id))
                             .collect();
-
-                        let row_bg = if item.selected {
-                            pal.row_selected
-                        } else if idx % 2 == 1 {
-                            pal.surface_alt
-                        } else {
-                            pal.surface
-                        };
-
-                        let mut selected = item.selected;
-                        Frame::NONE
-                            .fill(row_bg)
-                            .inner_margin(egui::Margin::symmetric(8, 4))
-                            .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    let cb = ui.add_enabled(
-                                        item.enabled && !busy,
-                                        egui::Checkbox::new(&mut selected, ""),
-                                    );
-                                    if cb.changed() {
-                                        command_service::toggle_command(state, &item.id, selected);
-                                    }
-
-                                    let avail = ui.available_width();
-                                    if compact {
-                                        let main_w = (avail - 165.0).max(120.0);
-                                        ui.allocate_ui(egui::vec2(main_w, 34.0), |ui| {
-                                            ui.vertical(|ui| {
-                                                ui.spacing_mut().item_spacing.y = 1.0;
-                                                ui.horizontal(|ui| {
-                                                    ui.label(
-                                                        RichText::new(&item.name)
-                                                            .size(12.0)
-                                                            .strong()
-                                                            .color(if item.enabled {
-                                                                pal.text
-                                                            } else {
-                                                                pal.text_muted
-                                                            }),
-                                                    );
-                                                    badge(
-                                                        ui,
-                                                        &scope_label,
-                                                        if is_global {
-                                                            pal.success
-                                                        } else {
-                                                            pal.info
-                                                        },
-                                                        if is_global {
-                                                            pal.success_soft
-                                                        } else {
-                                                            pal.info_soft
-                                                        },
-                                                    );
-                                                });
-                                                ui.label(
-                                                    RichText::new(single_line(&item.command_text))
-                                                        .size(11.0)
-                                                        .monospace()
-                                                        .color(pal.text_muted),
-                                                );
-                                            });
-                                        });
-                                        ui.add_sized(
-                                            [48.0, 20.0],
-                                            egui::Label::new(
-                                                RichText::new(format!("{}s", item.timeout_seconds))
-                                                    .size(11.5)
-                                                    .monospace()
-                                                    .color(pal.text_muted),
-                                            ),
-                                        );
-                                        row_actions(ui, state, &item.id, busy, true);
-                                    } else {
-                                        let action_w = 136.0;
-                                        let timeout_w = 56.0;
-                                        let scope_w = 88.0;
-                                        let cat_w = 130.0;
-                                        let rest = (avail
-                                            - action_w
-                                            - timeout_w
-                                            - scope_w
-                                            - cat_w
-                                            - 28.0)
-                                            .max(180.0);
-                                        let name_w = (rest * 0.38).max(100.0);
-                                        let cmd_w = (rest * 0.62).max(120.0);
-
-                                        ui.allocate_ui(egui::vec2(name_w, 24.0), |ui| {
-                                            ui.horizontal(|ui| {
-                                                ui.add(
-                                                    egui::Label::new(
-                                                        RichText::new(&item.name)
-                                                            .size(12.5)
-                                                            .strong()
-                                                            .color(if item.enabled {
-                                                                pal.text
-                                                            } else {
-                                                                pal.text_muted
-                                                            }),
-                                                    )
-                                                    .truncate(),
-                                                )
-                                                .on_hover_text(&item.description);
-                                                if !item.enabled {
-                                                    badge(ui, "Off", pal.text_muted, pal.surface_alt);
-                                                }
-                                            });
-                                        });
-
-                                        ui.allocate_ui(egui::vec2(cmd_w, 24.0), |ui| {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    RichText::new(single_line(&item.command_text))
-                                                        .size(11.5)
-                                                        .monospace()
-                                                        .color(pal.command),
-                                                )
-                                                .truncate(),
-                                            )
-                                            .on_hover_text(&item.command_text);
-                                        });
-
-                                        ui.allocate_ui(egui::vec2(scope_w, 24.0), |ui| {
-                                            badge(
-                                                ui,
-                                                &scope_label,
-                                                if is_global {
-                                                    pal.success
-                                                } else {
-                                                    pal.info
-                                                },
-                                                if is_global {
-                                                    pal.success_soft
-                                                } else {
-                                                    pal.info_soft
-                                                },
-                                            );
-                                        });
-
-                                        ui.allocate_ui(egui::vec2(cat_w, 24.0), |ui| {
-                                            ui.horizontal(|ui| {
-                                                if let Some(cn) = &cat_name {
-                                                    badge(ui, cn, pal.command, pal.command_soft);
-                                                } else if let Some(first_tag) = tag_names.first() {
-                                                    badge(ui, first_tag, pal.info, pal.info_soft);
-                                                } else {
-                                                    ui.label(
-                                                        RichText::new("-")
-                                                            .size(11.0)
-                                                            .color(pal.text_muted),
-                                                    );
-                                                }
-                                            });
-                                        });
-
-                                        ui.allocate_ui(egui::vec2(timeout_w, 24.0), |ui| {
-                                            ui.label(
-                                                RichText::new(format!("{}s", item.timeout_seconds))
-                                                    .size(11.5)
-                                                    .monospace()
-                                                    .color(pal.text_muted),
-                                            );
-                                        });
-
-                                        ui.allocate_ui(egui::vec2(action_w, 24.0), |ui| {
-                                            row_actions(ui, state, &item.id, busy, false);
-                                        });
-                                    }
-                                });
-                            });
-
-                        if idx + 1 < ordered.len() {
-                            h_rule(ui);
+                        if srv_cmds.is_empty() {
+                            continue;
+                        }
+                        group_header(
+                            ui,
+                            srv_name,
+                            srv_cmds.len(),
+                            pal.info,
+                            pal.info_soft,
+                        );
+                        for (idx, item) in srv_cmds.iter().enumerate() {
+                            let scope_label = if item.server_ids.len() > 1 {
+                                format!("{} servers", item.server_ids.len())
+                            } else {
+                                srv_name.clone()
+                            };
+                            render_command_row(
+                                ui,
+                                state,
+                                item,
+                                &scope_label,
+                                false,
+                                idx,
+                                busy,
+                                compact,
+                            );
+                            if idx + 1 < srv_cmds.len() {
+                                h_rule(ui);
+                            }
                         }
                     }
                 });
         });
     });
+}
+
+fn group_header(ui: &mut egui::Ui, label: &str, count: usize, fg: Color32, bg: Color32) {
+    let pal = p(ui.ctx());
+    Frame::NONE
+        .fill(pal.surface_alt)
+        .inner_margin(egui::Margin::symmetric(8, 4))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                badge(ui, label, fg, bg);
+                ui.label(
+                    RichText::new(format!("{count} command(s)"))
+                        .size(10.5)
+                        .color(pal.text_muted),
+                );
+            });
+        });
+    h_rule(ui);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_command_row(
+    ui: &mut egui::Ui,
+    state: &mut AppState,
+    item: &Command,
+    scope_label: &str,
+    is_global: bool,
+    idx: usize,
+    busy: bool,
+    compact: bool,
+) {
+    let pal = p(ui.ctx());
+    let cat_name = state
+        .category_name(item.category_id.as_deref())
+        .map(str::to_string);
+    let tag_names: Vec<String> = state
+        .tag_names(&item.tag_ids)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let scope_tooltip = if is_global {
+        "Global (runs on all selected servers)".to_string()
+    } else {
+        item.server_ids
+            .iter()
+            .filter_map(|id| state.server_name(id))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+
+    let row_bg = if item.selected {
+        pal.row_selected
+    } else if idx % 2 == 1 {
+        pal.surface_alt
+    } else {
+        pal.surface
+    };
+
+    let mut selected = item.selected;
+    Frame::NONE
+        .fill(row_bg)
+        .inner_margin(egui::Margin::symmetric(8, 4))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let cb = ui.add_enabled(
+                    item.enabled && !busy,
+                    egui::Checkbox::new(&mut selected, ""),
+                );
+                if cb.changed() {
+                    command_service::toggle_command(state, &item.id, selected);
+                }
+
+                let avail = ui.available_width();
+                if compact {
+                    let main_w = (avail - 165.0).max(120.0);
+                    ui.allocate_ui(egui::vec2(main_w, 34.0), |ui| {
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(&item.name)
+                                        .size(12.0)
+                                        .strong()
+                                        .color(if item.enabled {
+                                            pal.text
+                                        } else {
+                                            pal.text_muted
+                                        }),
+                                );
+                                badge(
+                                    ui,
+                                    scope_label,
+                                    if is_global { pal.success } else { pal.info },
+                                    if is_global {
+                                        pal.success_soft
+                                    } else {
+                                        pal.info_soft
+                                    },
+                                );
+                            });
+                            ui.label(
+                                RichText::new(single_line(&item.command_text))
+                                    .size(11.0)
+                                    .monospace()
+                                    .color(pal.text_muted),
+                            );
+                        });
+                    });
+                    ui.add_sized(
+                        [48.0, 20.0],
+                        egui::Label::new(
+                            RichText::new(format!("{}s", item.timeout_seconds))
+                                .size(11.5)
+                                .monospace()
+                                .color(pal.text_muted),
+                        ),
+                    );
+                    row_actions(ui, state, &item.id, busy, true);
+                } else {
+                    let action_w = 136.0;
+                    let timeout_w = 56.0;
+                    let scope_w = 110.0;
+                    let cat_w = 120.0;
+                    let rest = (avail - action_w - timeout_w - scope_w - cat_w - 28.0).max(180.0);
+                    let name_w = (rest * 0.38).max(100.0);
+                    let cmd_w = (rest * 0.62).max(120.0);
+
+                    ui.allocate_ui(egui::vec2(name_w, 24.0), |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add(
+                                egui::Label::new(
+                                    RichText::new(&item.name)
+                                        .size(12.5)
+                                        .strong()
+                                        .color(if item.enabled {
+                                            pal.text
+                                        } else {
+                                            pal.text_muted
+                                        }),
+                                )
+                                .truncate(),
+                            )
+                            .on_hover_text(&item.description);
+                            if !item.enabled {
+                                badge(ui, "Off", pal.text_muted, pal.surface_alt);
+                            }
+                        });
+                    });
+
+                    ui.allocate_ui(egui::vec2(cmd_w, 24.0), |ui| {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(single_line(&item.command_text))
+                                    .size(11.5)
+                                    .monospace()
+                                    .color(pal.command),
+                            )
+                            .truncate(),
+                        )
+                        .on_hover_text(&item.command_text);
+                    });
+
+                    ui.allocate_ui(egui::vec2(scope_w, 24.0), |ui| {
+                        let resp = ui.horizontal(|ui| {
+                            badge(
+                                ui,
+                                scope_label,
+                                if is_global { pal.success } else { pal.info },
+                                if is_global {
+                                    pal.success_soft
+                                } else {
+                                    pal.info_soft
+                                },
+                            );
+                        });
+                        resp.response.on_hover_text(scope_tooltip);
+                    });
+
+                    ui.allocate_ui(egui::vec2(cat_w, 24.0), |ui| {
+                        ui.horizontal(|ui| {
+                            if let Some(cn) = &cat_name {
+                                badge(ui, cn, pal.command, pal.command_soft);
+                            } else if let Some(first_tag) = tag_names.first() {
+                                badge(ui, first_tag, pal.info, pal.info_soft);
+                            } else {
+                                ui.label(RichText::new("-").size(11.0).color(pal.text_muted));
+                            }
+                        });
+                    });
+
+                    ui.allocate_ui(egui::vec2(timeout_w, 24.0), |ui| {
+                        ui.label(
+                            RichText::new(format!("{}s", item.timeout_seconds))
+                                .size(11.5)
+                                .monospace()
+                                .color(pal.text_muted),
+                        );
+                    });
+
+                    ui.allocate_ui(egui::vec2(action_w, 24.0), |ui| {
+                        row_actions(ui, state, &item.id, busy, false);
+                    });
+                }
+            });
+        });
 }
 
 fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, compact: bool) {
@@ -437,7 +528,7 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
     ui.horizontal_wrapped(|ui| {
         if ui
             .add_enabled(!busy, primary_button(&ctx, "+ Command"))
-            .on_hover_text("Add a new command (Global or for a specific server)")
+            .on_hover_text("Add a new command (Global or scoped to one or more servers)")
             .clicked()
         {
             command_service::start_create_command(state);

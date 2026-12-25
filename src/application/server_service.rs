@@ -113,14 +113,25 @@ pub fn delete_server(state: &mut AppState, server_id: &str) {
         return;
     };
     let removed = state.servers.remove(pos);
-    let removed_commands = state
-        .commands
-        .iter()
-        .filter(|c| c.server_id.as_deref() == Some(server_id))
-        .count();
-    state
-        .commands
-        .retain(|c| c.server_id.as_deref() != Some(server_id));
+    let mut removed_commands = 0usize;
+    let mut kept = Vec::with_capacity(state.commands.len());
+    for mut cmd in state.commands.drain(..) {
+        if cmd.server_ids.len() == 1 && cmd.server_ids[0] == server_id {
+            removed_commands += 1;
+        } else {
+            if cmd.server_ids.iter().any(|id| id == server_id) {
+                let remaining: Vec<String> = cmd
+                    .server_ids
+                    .iter()
+                    .filter(|id| id.as_str() != server_id)
+                    .cloned()
+                    .collect();
+                cmd.set_server_scope(remaining);
+            }
+            kept.push(cmd);
+        }
+    }
+    state.commands = kept;
     if state.selected_server_id.as_deref() == Some(server_id) {
         state.selected_server_id = state.servers.first().map(|s| s.id.clone());
         state.filters.clear();

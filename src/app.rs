@@ -32,6 +32,10 @@ impl RimApp {
         }
         if self.state.host_key_prompt.is_some() {
             connection_service::reject_host_key(&mut self.state);
+        } else if self.state.reset_db_draft.is_some() {
+            self.state.reset_db_draft = None;
+        } else if self.state.change_password_draft.is_some() {
+            self.state.change_password_draft = None;
         } else if self.state.confirmation.is_some() {
             self.state.confirmation = None;
         } else if self.state.server_draft.is_some() {
@@ -78,5 +82,7 @@ impl eframe::App for RimApp {
         crate::ui::command_form::show_modal(&ctx, &mut self.state);
         crate::ui::confirmation::show_modal(&ctx, &mut self.state);
         crate::ui::host_key::show_modal(&ctx, &mut self.state);
+        crate::ui::vault::show_change_password_modal(&ctx, &mut self.state);
+        crate::ui::vault::show_reset_database_modal(&ctx, &mut self.state);
     }
 }
