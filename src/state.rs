@@ -6,10 +6,13 @@ use crate::security::credential_store::CredentialStore;
 use crate::storage::execution_repository::{ExecutionItemRecord, ExecutionRecord};
 use crate::ssh::host_key::HostKeyInfo;
 use rusqlite::Connection;
+use std::collections::HashSet;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, mpsc};
+
+pub const GLOBAL_SCOPE_KEY: &str = "__GLOBAL__";
 
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -433,6 +436,9 @@ pub struct AppState {
     pub taxonomy_new_tag: String,
     pub taxonomy_delete: Option<TaxonomyDeleteDraft>,
     pub filters: CommandFilters,
+    /// Per-group checklist selection: `(scope_key, command_id)` where `scope_key`
+    /// is `GLOBAL_SCOPE_KEY` for Global commands or a specific `server.id`.
+    pub selected_command_slots: HashSet<(String, String)>,
     pub quick_command: String,
     pub quick_timeout: String,
     /// `0` means run all selected servers concurrently without limit.
@@ -481,6 +487,7 @@ impl AppState {
             taxonomy_new_tag: String::new(),
             taxonomy_delete: None,
             filters: CommandFilters::default(),
+            selected_command_slots: HashSet::new(),
             quick_command: String::new(),
             quick_timeout: "60".to_string(),
             max_concurrency: 5,
@@ -770,10 +777,57 @@ impl AppState {
             .collect()
     }
 
+    pub fn is_command_slot_selected(&self, scope_key: &str, command_id: &str) -> bool {
+        self.selected_command_slots
+            .contains(&(scope_key.to_string(), command_id.to_string()))
+    }
+
+    pub fn command_ids_for_server(&self, server_id: &str) -> Vec<String> {
+        let mut cmds: Vec<&Command> = self
+            .commands
+            .iter()
+            .filter(|c| {
+                c.enabled
+                    && c.applies_to_server(server_id)
+                    && (self.is_command_slot_selected(GLOBAL_SCOPE_KEY, &c.id)
+                        || self.is_command_slot_selected(server_id, &c.id)
+                        || c.selected)
+            })
+            .collect();
+        cmds.sort_by_key(|c| (c.sort_order, c.name.clone()));
+        cmds.into_iter().map(|c| c.id.clone()).collect()
+    }
+
+    pub fn total_selected_tasks(&self) -> usize {
+        self.selected_servers()
+            .into_iter()
+            .map(|s| self.command_ids_for_server(&s.id).len())
+            .sum()
+    }
+
     pub fn selected_commands(&self) -> Vec<&Command> {
+        let checked_ids: Vec<&str> = self
+            .servers
+            .iter()
+            .filter(|s| s.selected && s.enabled)
+            .map(|s| s.id.as_str())
+            .collect();
         self.server_commands()
             .into_iter()
-            .filter(|c| c.selected && c.enabled)
+            .filter(|c| {
+                if !c.enabled {
+                    return false;
+                }
+                if c.selected {
+                    return true;
+                }
+                if c.server_ids.is_empty() {
+                    return self.is_command_slot_selected(GLOBAL_SCOPE_KEY, &c.id);
+                }
+                c.server_ids
+                    .iter()
+                    .any(|sid| checked_ids.contains(&sid.as_str()) && self.is_command_slot_selected(sid, &c.id))
+            })
             .collect()
     }
 

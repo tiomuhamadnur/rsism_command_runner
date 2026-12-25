@@ -11,10 +11,42 @@ pub fn show_screen(ui: &mut egui::Ui, state: &mut AppState) {
     let pal = p(&ctx);
     let focus_id = egui::Id::unique("vault_master_focused");
 
+    egui::Panel::bottom("vault_footer")
+        .frame(
+            Frame::NONE
+                .fill(pal.canvas)
+                .inner_margin(egui::Margin::symmetric(14, 10)),
+        )
+        .show(ui, |ui| {
+            ui.vertical_centered(|ui| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(ui.available_width(), 20.0),
+                    Layout::left_to_right(egui::Align::Center)
+                        .with_main_justify(false)
+                        .with_main_align(egui::Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = 5.0;
+                        ui.label(
+                            RichText::new("Developed by")
+                                .size(11.0)
+                                .color(pal.text_muted),
+                        );
+                        ui.add(
+                            egui::Hyperlink::from_label_and_url(
+                                RichText::new(AUTHOR_NAME).size(11.0).strong(),
+                                LINKEDIN_URL,
+                            )
+                            .open_in_new_tab(true),
+                        );
+                    },
+                );
+            });
+        });
+
     egui::CentralPanel::default()
         .frame(Frame::NONE.fill(pal.canvas))
         .show(ui, |ui| {
-            // Subtle top-right theme toggle on lock screen
+            // Subtle top-right theme toggle on lock/setup screen
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.add_space(14.0);
@@ -31,24 +63,29 @@ pub fn show_screen(ui: &mut egui::Ui, state: &mut AppState) {
                 });
             });
 
-            // Vertically & horizontally centered clean auth card
+            // Scrollable container so the card never clips on shorter screens
+            let avail_h = ui.available_height();
             let card_w = (ui.available_width() - 32.0).clamp(320.0, 420.0);
             let approx_card_h = if matches!(state.vault, VaultState::Setup) {
-                470.0
+                500.0
             } else {
                 390.0
             };
-            let top_pad = ((ui.available_height() - approx_card_h) * 0.42).max(12.0);
-            ui.add_space(top_pad);
+            let top_pad = ((avail_h - approx_card_h) * 0.42).max(8.0);
 
-            ui.vertical_centered(|ui| {
-                Frame::NONE
-                    .fill(pal.surface)
-                    .stroke(Stroke::new(1.0, pal.border))
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(egui::Margin::symmetric(28, 28))
-                    .show(ui, |ui| {
-                        ui.set_width(card_w - 56.0);
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.add_space(top_pad);
+
+                    ui.vertical_centered(|ui| {
+                        Frame::NONE
+                            .fill(pal.surface)
+                            .stroke(Stroke::new(1.0, pal.border))
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(egui::Margin::symmetric(28, 28))
+                            .show(ui, |ui| {
+                                ui.set_width(card_w - 56.0);
 
                         let error_msg = match &state.vault {
                             VaultState::Error(message) => Some(message.clone()),
@@ -241,25 +278,6 @@ pub fn show_screen(ui: &mut egui::Ui, state: &mut AppState) {
                             state.vault_draft = draft;
                         }
                     });
-
-                ui.add_space(14.0);
-                // Centered footer row on login screen
-                ui.vertical_centered(|ui| {
-                    ui.allocate_ui_with_layout(
-                        Vec2::new(card_w, 20.0),
-                        Layout::left_to_right(egui::Align::Center).with_main_justify(false).with_main_align(egui::Align::Center),
-                        |ui| {
-                            ui.spacing_mut().item_spacing.x = 5.0;
-                            ui.label(RichText::new("Developed by").size(11.0).color(pal.text_muted));
-                            ui.add(
-                                egui::Hyperlink::from_label_and_url(
-                                    RichText::new(AUTHOR_NAME).size(11.0).strong(),
-                                    LINKEDIN_URL,
-                                )
-                                .open_in_new_tab(true),
-                            );
-                        },
-                    );
                 });
             });
         });

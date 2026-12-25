@@ -380,13 +380,13 @@ fn save_console_snapshot(state: &mut AppState) {
     if content.is_empty() {
         return;
     }
-    let default_name = state
-        .console_server_filter
-        .as_deref()
-        .and_then(|sid| state.servers.iter().find(|s| s.id == sid))
-        .or_else(|| state.selected_server())
-        .map(|s| evidence_service::suggest_evidence_filename(&s.sanitized_file_name()))
-        .unwrap_or_else(|| evidence_service::suggest_evidence_filename("BATCH"));
+    let now = time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc());
+    let stamp = now
+        .format(&time::macros::format_description!(
+            "[year][month][day]_[hour][minute][second]"
+        ))
+        .unwrap_or_else(|_| "00000000_000000".to_string());
+    let default_name = format!("LOG_EVIDENCE_{stamp}.txt");
     let folder = evidence_service::evidence_folder();
     let _ = std::fs::create_dir_all(&folder);
 

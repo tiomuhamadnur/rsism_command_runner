@@ -15,7 +15,7 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
     let target_ids = execution_service::target_servers_for_run(state);
     let target_count = target_ids.len();
     let selected_cmd_count = state.selected_commands().len();
-    let total_tasks = target_count * selected_cmd_count;
+    let total_tasks = state.total_selected_tasks();
 
     card_frame(&ctx).inner_margin(10.0).show(ui, |ui| {
         // Row 1: Quick custom command input (ad-hoc across all selected servers)
@@ -250,7 +250,17 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                             pal.success_soft,
                         );
                         for (idx, item) in global_cmds.iter().enumerate() {
-                            render_command_row(ui, state, item, "Global", true, idx, busy, compact);
+                            render_command_row(
+                                ui,
+                                state,
+                                item,
+                                crate::state::GLOBAL_SCOPE_KEY,
+                                "Global",
+                                true,
+                                idx,
+                                busy,
+                                compact,
+                            );
                             if idx + 1 < global_cmds.len() {
                                 h_rule(ui);
                             }
@@ -258,7 +268,8 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                     }
 
                     // Group 2+: One group per checked server that has scoped commands
-                    // (Multi-server commands appear under each checked server they belong to.)
+                    // (Multi-server commands appear under each checked server they belong to,
+                    // with independent per-server checklist selection.)
                     for (srv_id, srv_name) in &checked_servers {
                         let srv_cmds: Vec<&Command> = ordered
                             .iter()
@@ -284,6 +295,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                 ui,
                                 state,
                                 item,
+                                srv_id,
                                 &scope_label,
                                 false,
                                 idx,
@@ -323,6 +335,7 @@ fn render_command_row(
     ui: &mut egui::Ui,
     state: &mut AppState,
     item: &Command,
+    scope_key: &str,
     scope_label: &str,
     is_global: bool,
     idx: usize,
@@ -348,7 +361,8 @@ fn render_command_row(
             .join(", ")
     };
 
-    let row_bg = if item.selected {
+    let mut selected = state.is_command_slot_selected(scope_key, &item.id) || item.selected;
+    let row_bg = if selected {
         pal.row_selected
     } else if idx % 2 == 1 {
         pal.surface_alt
@@ -356,7 +370,6 @@ fn render_command_row(
         pal.surface
     };
 
-    let mut selected = item.selected;
     Frame::NONE
         .fill(row_bg)
         .inner_margin(egui::Margin::symmetric(8, 4))
@@ -367,7 +380,7 @@ fn render_command_row(
                     egui::Checkbox::new(&mut selected, ""),
                 );
                 if cb.changed() {
-                    command_service::toggle_command(state, &item.id, selected);
+                    command_service::toggle_command_slot(state, scope_key, &item.id, selected);
                 }
 
                 let avail = ui.available_width();

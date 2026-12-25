@@ -157,6 +157,30 @@ pub fn normalize_order(state: &mut AppState) {
     }
 }
 
+pub fn toggle_command_slot(state: &mut AppState, scope_key: &str, command_id: &str, selected: bool) {
+    if state.is_busy() {
+        return;
+    }
+    let enabled = state
+        .commands
+        .iter()
+        .find(|c| c.id == command_id)
+        .is_some_and(|c| c.enabled);
+    if !enabled {
+        return;
+    }
+    let key = (scope_key.to_string(), command_id.to_string());
+    if selected {
+        state.selected_command_slots.insert(key);
+    } else {
+        state.selected_command_slots.remove(&key);
+        // Also ensure legacy flag doesn't keep it selected for other servers
+        if let Some(cmd) = state.commands.iter_mut().find(|c| c.id == command_id) {
+            cmd.selected = false;
+        }
+    }
+}
+
 pub fn toggle_command(state: &mut AppState, command_id: &str, selected: bool) {
     if state.is_busy() {
         return;
@@ -165,6 +189,9 @@ pub fn toggle_command(state: &mut AppState, command_id: &str, selected: bool) {
         && command.enabled
     {
         command.selected = selected;
+        if !selected {
+            state.selected_command_slots.retain(|(_, cid)| cid != command_id);
+        }
     }
 }
 
@@ -172,6 +199,11 @@ pub fn select_visible(state: &mut AppState, selected: bool, ignore_filter: bool)
     if state.is_busy() {
         return;
     }
+    let checked_server_ids: Vec<String> = state
+        .selected_servers()
+        .into_iter()
+        .map(|s| s.id.clone())
+        .collect();
     let ids: Vec<String> = if ignore_filter {
         state.server_commands().into_iter().map(|c| c.id.clone()).collect()
     } else {
@@ -179,7 +211,27 @@ pub fn select_visible(state: &mut AppState, selected: bool, ignore_filter: bool)
     };
     for command in &mut state.commands {
         if ids.contains(&command.id) && command.enabled {
-            command.selected = selected;
+            command.selected = false;
+            if selected {
+                if command.server_ids.is_empty() {
+                    state.selected_command_slots.insert((
+                        crate::state::GLOBAL_SCOPE_KEY.to_string(),
+                        command.id.clone(),
+                    ));
+                } else {
+                    for sid in &command.server_ids {
+                        if checked_server_ids.contains(sid) {
+                            state
+                                .selected_command_slots
+                                .insert((sid.clone(), command.id.clone()));
+                        }
+                    }
+                }
+            } else {
+                state
+                    .selected_command_slots
+                    .retain(|(_, cid)| cid != &command.id);
+            }
         }
     }
 }
@@ -317,6 +369,36 @@ mod tests {
         state.filters.clear();
         select_visible(&mut state, true, true);
         assert_eq!(state.selected_commands().len(), 4);
+    }
+
+    #[test]
+    fn multi_server_command_selection_is_independent_per_server() {
+        let mut state = AppState::new();
+        let s1 = state.servers[0].id.clone();
+        let s2 = state.servers[1].id.clone();
+        state.servers[0].selected = true;
+        state.servers[1].selected = true;
+
+        let mut cmd = Command::new(
+            None,
+            "Shared Check".into(),
+            String::new(),
+            "hostname".into(),
+            30,
+            10,
+            true,
+            None,
+            Vec::new(),
+        );
+        cmd.set_server_scope(vec![s1.clone(), s2.clone()]);
+        let cid = cmd.id.clone();
+        state.commands.push(cmd);
+
+        toggle_command_slot(&mut state, &s1, &cid, true);
+        assert!(state.is_command_slot_selected(&s1, &cid));
+        assert!(!state.is_command_slot_selected(&s2, &cid));
+        assert!(state.command_ids_for_server(&s1).contains(&cid));
+        assert!(!state.command_ids_for_server(&s2).contains(&cid));
     }
 
     #[test]

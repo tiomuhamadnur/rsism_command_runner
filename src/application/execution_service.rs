@@ -140,12 +140,14 @@ pub fn start_execution(
             continue;
         }
 
+        let per_server_cmd_ids = state.command_ids_for_server(&server.id);
         let mut snapshots: Vec<CommandSnapshot> = state
             .commands
             .iter()
             .filter(|c| {
                 c.enabled
                     && command_ids.contains(&c.id)
+                    && per_server_cmd_ids.contains(&c.id)
                     && c.applies_to_server(&server.id)
             })
             .map(|c| CommandSnapshot {
