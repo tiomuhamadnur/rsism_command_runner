@@ -1,13 +1,14 @@
 [package]
 name = "rim-command-runner"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 
 [dependencies]
 aes-gcm = "0.11"
 argon2 = "0.6"
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "clipboard", "links"] }
 egui = "0.38"
+getrandom = "0.4"
 rfd = "0.18"
 rusqlite = { version = "0.44", features = ["bundled", "backup"] }
 russh = { version = "0.67", default-features = false, features = [
@@ -26,11 +27,12 @@ russh = { version = "0.67", default-features = false, features = [
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
+time = { version = "0.3", features = ["formatting", "local-offset", "macros", "parsing"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "net"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 uuid = { version = "1", features = ["v4"] }
+zeroize = "1"
 
 [lints.cargo]
 unused_dependencies = "allow"

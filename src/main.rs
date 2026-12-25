@@ -1,8 +1,15 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
 mod app;
+mod application;
+#[cfg(test)]
+mod qa;
 mod domain;
+mod export;
+mod security;
+mod ssh;
 mod state;
+mod storage;
 mod ui;
 
 use app::RimApp;
@@ -15,9 +22,12 @@ fn main() -> domain::errors::AppResult<()> {
         )
         .init();
 
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/app-icon.png"))
+        .expect("ikon aplikasi valid");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("RIM Command Runner")
+            .with_icon(icon)
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([800.0, 520.0]),
         ..Default::default()

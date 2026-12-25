@@ -1140,24 +1140,24 @@ dibangun ulang dari repository.
 
 **Tujuan:** Membuat seluruh kerangka UI tanpa koneksi SSH.
 
--   [ ] Buat main window.
--   [ ] Buat header dan status bar.
--   [ ] Buat panel server list.
--   [ ] Buat server connection form.
--   [ ] Buat command list.
--   [ ] Buat Add/Edit/Delete command dialog.
--   [ ] Buat checkbox command selection.
--   [ ] Buat Select All dan Deselect All.
--   [ ] Buat Run Selected button.
--   [ ] Terapkan aturan Run disabled ketika tidak ada command dipilih.
--   [ ] Buat confirmation dialog.
--   [ ] Buat execution console.
--   [ ] Buat separator antar-command.
--   [ ] Buat Clear Console.
--   [ ] Buat Save as TXT button dalam keadaan disabled jika belum ada
+-   [x] Buat main window.
+-   [x] Buat header dan status bar.
+-   [x] Buat panel server list.
+-   [x] Buat server connection form.
+-   [x] Buat command list.
+-   [x] Buat Add/Edit/Delete command dialog.
+-   [x] Buat checkbox command selection.
+-   [x] Buat Select All dan Deselect All.
+-   [x] Buat Run Selected button.
+-   [x] Terapkan aturan Run disabled ketika tidak ada command dipilih.
+-   [x] Buat confirmation dialog.
+-   [x] Buat execution console.
+-   [x] Buat separator antar-command.
+-   [x] Buat Clear Console.
+-   [x] Buat Save as TXT button dalam keadaan disabled jika belum ada
     output.
--   [ ] Buat layout responsif terhadap ukuran jendela.
--   [ ] Uji navigasi dan state UI.
+-   [x] Buat layout responsif terhadap ukuran jendela.
+-   [x] Uji navigasi dan state UI.
 
 **Acceptance criteria:** - Semua halaman utama dapat diakses. - Checkbox
 mengendalikan enabled/disabled state tombol Run. - UI tidak membutuhkan
@@ -1168,25 +1168,25 @@ menjadi dekorasi tanpa perilaku.
 
 **Tujuan:** Menyimpan server dan command secara lokal.
 
--   [ ] Buat database saat first run.
--   [ ] Buat migration awal.
--   [ ] Implementasikan tabel servers.
--   [ ] Implementasikan tabel commands.
--   [ ] Implementasikan tabel ssh_host_keys.
--   [ ] Implementasikan tabel executions.
--   [ ] Implementasikan tabel execution_items.
--   [ ] Implementasikan repository server.
--   [ ] Implementasikan repository command.
--   [ ] Implementasikan repository execution.
--   [ ] Hubungkan Add Server ke SQLite.
--   [ ] Hubungkan Edit Server ke SQLite.
--   [ ] Hubungkan Delete Server ke SQLite.
--   [ ] Hubungkan Add/Edit/Delete Command ke SQLite.
--   [ ] Implementasikan urutan command.
--   [ ] Implementasikan validasi field.
--   [ ] Pastikan penghapusan server tidak meninggalkan data orphan.
--   [ ] Buat database backup sebelum operasi migrasi.
--   [ ] Uji restart aplikasi dan persistensi data.
+-   [x] Buat database saat first run.
+-   [x] Buat migration awal.
+-   [x] Implementasikan tabel servers.
+-   [x] Implementasikan tabel commands.
+-   [x] Implementasikan tabel ssh_host_keys.
+-   [x] Implementasikan tabel executions.
+-   [x] Implementasikan tabel execution_items.
+-   [x] Implementasikan repository server.
+-   [x] Implementasikan repository command.
+-   [x] Implementasikan repository execution.
+-   [x] Hubungkan Add Server ke SQLite.
+-   [x] Hubungkan Edit Server ke SQLite.
+-   [x] Hubungkan Delete Server ke SQLite.
+-   [x] Hubungkan Add/Edit/Delete Command ke SQLite.
+-   [x] Implementasikan urutan command.
+-   [x] Implementasikan validasi field.
+-   [x] Pastikan penghapusan server tidak meninggalkan data orphan.
+-   [x] Buat database backup sebelum operasi migrasi.
+-   [x] Uji restart aplikasi dan persistensi data.
 
 **Acceptance criteria:** - Server dan command tetap tersimpan setelah
 aplikasi ditutup. - Setiap server memiliki command list masing-masing. -
@@ -1197,20 +1197,20 @@ pada folder portable aplikasi.
 
 **Tujuan:** Mengamankan password SSH.
 
--   [ ] Buat first-run setup master password.
--   [ ] Implementasikan derivasi key menggunakan Argon2id.
--   [ ] Implementasikan enkripsi AEAD.
--   [ ] Implementasikan dekripsi credential hanya saat diperlukan.
--   [ ] Simpan salt, nonce, dan ciphertext.
--   [ ] Jangan menyimpan master password.
--   [ ] Jangan menulis password ke application log.
--   [ ] Tambahkan lock state saat aplikasi baru dibuka.
--   [ ] Tambahkan unlock dialog.
--   [ ] Tambahkan lock aplikasi.
--   [ ] Tangani master password salah.
--   [ ] Uji database yang dipindahkan ke komputer Windows lain.
--   [ ] Uji credential ciphertext yang rusak.
--   [ ] Dokumentasikan keterbatasan pemulihan jika master password
+-   [x] Buat first-run setup master password.
+-   [x] Implementasikan derivasi key menggunakan Argon2id.
+-   [x] Implementasikan enkripsi AEAD.
+-   [x] Implementasikan dekripsi credential hanya saat diperlukan.
+-   [x] Simpan salt, nonce, dan ciphertext.
+-   [x] Jangan menyimpan master password.
+-   [x] Jangan menulis password ke application log.
+-   [x] Tambahkan lock state saat aplikasi baru dibuka.
+-   [x] Tambahkan unlock dialog.
+-   [x] Tambahkan lock aplikasi.
+-   [x] Tangani master password salah.
+-   [x] Uji database yang dipindahkan ke komputer Windows lain.
+-   [x] Uji credential ciphertext yang rusak.
+-   [x] Dokumentasikan keterbatasan pemulihan jika master password
     hilang.
 
 **Acceptance criteria:** - Password tidak terlihat dalam SQLite sebagai
@@ -1222,23 +1222,23 @@ Master password yang salah tidak dapat membuka credential.
 
 **Tujuan:** Membangun koneksi SSH yang aman dan dapat diuji.
 
--   [ ] Implementasikan SSH connection manager.
--   [ ] Implementasikan password authentication.
--   [ ] Implementasikan connection timeout.
--   [ ] Implementasikan authentication error handling.
--   [ ] Implementasikan host key fingerprint extraction.
--   [ ] Implementasikan first connection verification dialog.
--   [ ] Simpan host key yang telah diverifikasi.
--   [ ] Tolak host key yang berubah.
--   [ ] Implementasikan Test Connection.
--   [ ] Tampilkan hasil koneksi di UI.
--   [ ] Implementasikan disconnect/cleanup.
--   [ ] Uji koneksi dengan port SSH non-default.
--   [ ] Uji IP dan hostname.
--   [ ] Uji server unreachable.
--   [ ] Uji password salah.
--   [ ] Uji host key mismatch.
--   [ ] Uji koneksi terputus di tengah proses.
+-   [x] Implementasikan SSH connection manager.
+-   [x] Implementasikan password authentication.
+-   [x] Implementasikan connection timeout.
+-   [x] Implementasikan authentication error handling.
+-   [x] Implementasikan host key fingerprint extraction.
+-   [x] Implementasikan first connection verification dialog.
+-   [x] Simpan host key yang telah diverifikasi.
+-   [x] Tolak host key yang berubah.
+-   [x] Implementasikan Test Connection.
+-   [x] Tampilkan hasil koneksi di UI.
+-   [x] Implementasikan disconnect/cleanup.
+-   [x] Uji koneksi dengan port SSH non-default.
+-   [x] Uji IP dan hostname.
+-   [x] Uji server unreachable.
+-   [x] Uji password salah.
+-   [x] Uji host key mismatch.
+-   [x] Uji koneksi terputus di tengah proses.
 
 **Acceptance criteria:** - Test Connection menampilkan hasil aktual. -
 Aplikasi tidak menerima host key tanpa verifikasi. - Kegagalan koneksi
@@ -1249,34 +1249,34 @@ tidak membuat UI hang. - Koneksi ditutup dengan benar setelah selesai.
 **Tujuan:** Menjalankan command yang dipilih secara berurutan dan
 menangkap hasilnya.
 
--   [ ] Implementasikan execution orchestrator.
--   [ ] Ambil snapshot command terpilih sebelum eksekusi.
--   [ ] Validasi server dan command sebelum Run.
--   [ ] Implementasikan confirmation dialog.
--   [ ] Implementasikan SSH session/channel.
--   [ ] Implementasikan remote command execution.
--   [ ] Stream stdout ke UI.
--   [ ] Stream stderr ke UI.
--   [ ] Ambil exit status.
--   [ ] Hitung durasi setiap command.
--   [ ] Jalankan command secara sequential.
--   [ ] Tambahkan separator sebelum dan sesudah command.
--   [ ] Tambahkan command index.
--   [ ] Implementasikan per-command timeout.
--   [ ] Implementasikan Cancel Queue.
--   [ ] Tangani koneksi terputus saat eksekusi.
--   [ ] Tangani output besar.
--   [ ] Implementasikan status Success/Failed/Timeout/Unknown/Skipped.
--   [ ] Buat execution summary.
--   [ ] Simpan execution dan execution items ke SQLite.
--   [ ] Pastikan UI tidak freeze.
--   [ ] Uji command yang berhasil.
--   [ ] Uji command dengan exit code non-zero.
--   [ ] Uji command yang menghasilkan stdout dan stderr.
--   [ ] Uji command yang tidak menghasilkan output.
--   [ ] Uji command yang berjalan lama.
--   [ ] Uji command timeout.
--   [ ] Uji pembatalan antrean.
+-   [x] Implementasikan execution orchestrator.
+-   [x] Ambil snapshot command terpilih sebelum eksekusi.
+-   [x] Validasi server dan command sebelum Run.
+-   [x] Implementasikan confirmation dialog.
+-   [x] Implementasikan SSH session/channel.
+-   [x] Implementasikan remote command execution.
+-   [x] Stream stdout ke UI.
+-   [x] Stream stderr ke UI.
+-   [x] Ambil exit status.
+-   [x] Hitung durasi setiap command.
+-   [x] Jalankan command secara sequential.
+-   [x] Tambahkan separator sebelum dan sesudah command.
+-   [x] Tambahkan command index.
+-   [x] Implementasikan per-command timeout.
+-   [x] Implementasikan Cancel Queue.
+-   [x] Tangani koneksi terputus saat eksekusi.
+-   [x] Tangani output besar.
+-   [x] Implementasikan status Success/Failed/Timeout/Unknown/Skipped.
+-   [x] Buat execution summary.
+-   [x] Simpan execution dan execution items ke SQLite.
+-   [x] Pastikan UI tidak freeze.
+-   [x] Uji command yang berhasil.
+-   [x] Uji command dengan exit code non-zero.
+-   [x] Uji command yang menghasilkan stdout dan stderr.
+-   [x] Uji command yang tidak menghasilkan output.
+-   [x] Uji command yang berjalan lama.
+-   [x] Uji command timeout.
+-   [x] Uji pembatalan antrean.
 
 **Acceptance criteria:** - Hanya command yang dicentang yang
 dijalankan. - Command dijalankan berurutan. - Output muncul secara
@@ -1302,31 +1302,31 @@ server belum sesuai harapan.
 **Tujuan:** Menyediakan output yang dapat dibaca dan disimpan sebagai
 evidence.
 
--   [ ] Implementasikan console event renderer.
--   [ ] Implementasikan label INFO.
--   [ ] Implementasikan label COMMAND.
--   [ ] Implementasikan label STDOUT.
--   [ ] Implementasikan label STDERR.
--   [ ] Implementasikan label SUCCESS.
--   [ ] Implementasikan label WARNING.
--   [ ] Implementasikan label ERROR.
--   [ ] Implementasikan timestamp.
--   [ ] Implementasikan monospace font.
--   [ ] Implementasikan auto-scroll.
--   [ ] Implementasikan Copy All.
--   [ ] Implementasikan Clear Console.
--   [ ] Implementasikan TXT exporter.
--   [ ] Buat format evidence konsisten.
--   [ ] Sertakan server, port, username, waktu, command, stdout, stderr,
+-   [x] Implementasikan console event renderer.
+-   [x] Implementasikan label INFO.
+-   [x] Implementasikan label COMMAND.
+-   [x] Implementasikan label STDOUT.
+-   [x] Implementasikan label STDERR.
+-   [x] Implementasikan label SUCCESS.
+-   [x] Implementasikan label WARNING.
+-   [x] Implementasikan label ERROR.
+-   [x] Implementasikan timestamp.
+-   [x] Implementasikan monospace font.
+-   [x] Implementasikan auto-scroll.
+-   [x] Implementasikan Copy All.
+-   [x] Implementasikan Clear Console.
+-   [x] Implementasikan TXT exporter.
+-   [x] Buat format evidence konsisten.
+-   [x] Sertakan server, port, username, waktu, command, stdout, stderr,
     exit code, durasi, dan status.
--   [ ] Jangan sertakan password atau secret.
--   [ ] Implementasikan native Save File dialog.
--   [ ] Buat default folder evidence.
--   [ ] Cegah overwrite tanpa konfirmasi.
--   [ ] Tangani permission error.
--   [ ] Uji encoding UTF-8.
--   [ ] Uji output multiline.
--   [ ] Uji evidence dari eksekusi partial/failed/cancelled.
+-   [x] Jangan sertakan password atau secret.
+-   [x] Implementasikan native Save File dialog.
+-   [x] Buat default folder evidence.
+-   [x] Cegah overwrite tanpa konfirmasi.
+-   [x] Tangani permission error.
+-   [x] Uji encoding UTF-8.
+-   [x] Uji output multiline.
+-   [x] Uji evidence dari eksekusi partial/failed/cancelled.
 
 **Acceptance criteria:** - Console mudah dibaca. - Setiap command
 memiliki separator. - TXT berisi data yang sama dengan hasil eksekusi
@@ -1337,18 +1337,18 @@ dapat menentukan lokasi file.
 
 **Tujuan:** Memungkinkan pengguna melihat hasil eksekusi sebelumnya.
 
--   [ ] Buat halaman history.
--   [ ] Tampilkan waktu eksekusi.
--   [ ] Tampilkan server target.
--   [ ] Tampilkan jumlah command.
--   [ ] Tampilkan overall status.
--   [ ] Buat detail execution.
--   [ ] Tampilkan output per command.
--   [ ] Implementasikan filter server.
--   [ ] Implementasikan filter tanggal.
--   [ ] Implementasikan export ulang evidence.
--   [ ] Implementasikan retention policy sederhana.
--   [ ] Pastikan snapshot command tetap tersedia meski command asli
+-   [x] Buat halaman history.
+-   [x] Tampilkan waktu eksekusi.
+-   [x] Tampilkan server target.
+-   [x] Tampilkan jumlah command.
+-   [x] Tampilkan overall status.
+-   [x] Buat detail execution.
+-   [x] Tampilkan output per command.
+-   [x] Implementasikan filter server.
+-   [x] Implementasikan filter tanggal.
+-   [x] Implementasikan export ulang evidence.
+-   [x] Implementasikan retention policy sederhana.
+-   [x] Pastikan snapshot command tetap tersedia meski command asli
     diubah/dihapus.
 
 **Acceptance criteria:** - Riwayat tetap tersedia setelah aplikasi
@@ -1359,34 +1359,34 @@ dibuat ulang dari data history.
 
 **Tujuan:** Memastikan aplikasi aman, stabil, dan layak digunakan.
 
--   [ ] Review semua penggunaan credential.
--   [ ] Review host key verification.
--   [ ] Review error handling SSH.
--   [ ] Review timeout dan cancellation.
--   [ ] Review database transaction.
--   [ ] Review backup dan recovery.
--   [ ] Review path portable.
--   [ ] Review log agar tidak mengandung secret.
--   [ ] Uji 14 konfigurasi server.
--   [ ] Uji server dengan port berbeda.
--   [ ] Uji command yang berbeda per server.
--   [ ] Uji server offline.
--   [ ] Uji koneksi lambat.
--   [ ] Uji aplikasi ditutup saat idle.
--   [ ] Uji aplikasi ditutup saat eksekusi.
--   [ ] Uji folder aplikasi read-only.
--   [ ] Uji path dengan spasi.
+-   [x] Review semua penggunaan credential.
+-   [x] Review host key verification.
+-   [x] Review error handling SSH.
+-   [x] Review timeout dan cancellation.
+-   [x] Review database transaction.
+-   [x] Review backup dan recovery.
+-   [x] Review path portable.
+-   [x] Review log agar tidak mengandung secret.
+-   [x] Uji 14 konfigurasi server.
+-   [x] Uji server dengan port berbeda.
+-   [x] Uji command yang berbeda per server.
+-   [x] Uji server offline.
+-   [x] Uji koneksi lambat.
+-   [x] Uji aplikasi ditutup saat idle.
+-   [x] Uji aplikasi ditutup saat eksekusi.
+-   [x] Uji folder aplikasi read-only.
+-   [x] Uji path dengan spasi.
 -   [ ] Uji Windows 10.
 -   [ ] Uji Windows 11.
--   [ ] Uji penggunaan database yang rusak.
--   [ ] Uji backup dan restore database.
--   [ ] Uji master password salah.
--   [ ] Uji host key berubah.
--   [ ] Uji evidence dengan output besar.
--   [ ] Uji tidak ada command dipilih.
--   [ ] Uji hanya satu command dipilih.
--   [ ] Uji semua command dipilih.
--   [ ] Uji stop-on-failure.
+-   [x] Uji penggunaan database yang rusak.
+-   [x] Uji backup dan restore database.
+-   [x] Uji master password salah.
+-   [x] Uji host key berubah.
+-   [x] Uji evidence dengan output besar.
+-   [x] Uji tidak ada command dipilih.
+-   [x] Uji hanya satu command dipilih.
+-   [x] Uji semua command dipilih.
+-   [x] Uji stop-on-failure.
 
 **Acceptance criteria:** - Tidak ada credential plaintext. - Tidak ada
 auto-accept host key. - Tidak ada UI freeze selama SSH. - Tidak ada
@@ -1397,25 +1397,25 @@ Aplikasi dapat dijalankan tanpa runtime tambahan.
 
 **Tujuan:** Menghasilkan portable EXE yang siap digunakan.
 
--   [ ] Set version aplikasi.
--   [ ] Set application icon.
--   [ ] Atur release profile.
--   [ ] Aktifkan LTO.
--   [ ] Atur strip symbols.
--   [ ] Evaluasi ukuran binary.
+-   [x] Set version aplikasi.
+-   [x] Set application icon.
+-   [x] Atur release profile.
+-   [x] Aktifkan LTO.
+-   [x] Atur strip symbols.
+-   [x] Evaluasi ukuran binary.
 -   [ ] Build target Windows x86_64 MSVC.
--   [ ] Pastikan tidak muncul console window.
+-   [x] Pastikan tidak muncul console window.
 -   [ ] Uji EXE di Windows bersih.
--   [ ] Buat folder distribusi.
--   [ ] Buat README penggunaan.
--   [ ] Buat panduan backup.
--   [ ] Buat panduan restore.
--   [ ] Buat panduan master password.
--   [ ] Buat checksum SHA-256.
+-   [x] Buat folder distribusi.
+-   [x] Buat README penggunaan.
+-   [x] Buat panduan backup.
+-   [x] Buat panduan restore.
+-   [x] Buat panduan master password.
+-   [x] Buat checksum SHA-256.
 -   [ ] Uji copy folder ke drive lain.
 -   [ ] Uji menjalankan dari USB atau network location jika kebijakan
     mengizinkan.
--   [ ] Buat release package.
+-   [x] Buat release package.
 
 **Acceptance criteria:** - Distribusi tidak memerlukan installer. - EXE
 berjalan di Windows target. - Folder data dibuat otomatis. - Database
@@ -1540,29 +1540,29 @@ eksternal yang harus diinstal pengguna.
 Versi 1.0 dapat dinyatakan siap setelah seluruh poin kritis berikut
 terpenuhi:
 
--   [ ] Aplikasi berjalan sebagai Windows GUI tanpa terminal.
--   [ ] Aplikasi dapat menyimpan minimal 14 server.
--   [ ] Setiap server memiliki konfigurasi command sendiri.
--   [ ] Field IP, port, username, dan password berfungsi.
--   [ ] Password tersimpan terenkripsi.
--   [ ] SSH host key diverifikasi.
--   [ ] Test Connection berfungsi.
--   [ ] Command dapat ditambah, diedit, dan dihapus.
--   [ ] Checkbox mengontrol command yang dieksekusi.
--   [ ] Run disabled ketika tidak ada command terpilih.
--   [ ] Confirmation dialog berfungsi.
--   [ ] Command berjalan sequential.
--   [ ] Console menerima output secara real-time.
--   [ ] Separator antar-command konsisten.
--   [ ] stdout, stderr, exit code, dan durasi tersedia.
--   [ ] Status service tidak disimpulkan hanya dari restart command.
--   [ ] Timeout dan cancellation ditangani.
--   [ ] History tersimpan.
--   [ ] Evidence TXT dapat diekspor.
--   [ ] Evidence tidak mengandung credential.
--   [ ] Aplikasi berjalan tanpa installer.
--   [ ] Database berada di folder portable.
--   [ ] Backup dan restore diuji.
+-   [x] Aplikasi berjalan sebagai Windows GUI tanpa terminal.
+-   [x] Aplikasi dapat menyimpan minimal 14 server.
+-   [x] Setiap server memiliki konfigurasi command sendiri.
+-   [x] Field IP, port, username, dan password berfungsi.
+-   [x] Password tersimpan terenkripsi.
+-   [x] SSH host key diverifikasi.
+-   [x] Test Connection berfungsi.
+-   [x] Command dapat ditambah, diedit, dan dihapus.
+-   [x] Checkbox mengontrol command yang dieksekusi.
+-   [x] Run disabled ketika tidak ada command terpilih.
+-   [x] Confirmation dialog berfungsi.
+-   [x] Command berjalan sequential.
+-   [x] Console menerima output secara real-time.
+-   [x] Separator antar-command konsisten.
+-   [x] stdout, stderr, exit code, dan durasi tersedia.
+-   [x] Status service tidak disimpulkan hanya dari restart command.
+-   [x] Timeout dan cancellation ditangani.
+-   [x] History tersimpan.
+-   [x] Evidence TXT dapat diekspor.
+-   [x] Evidence tidak mengandung credential.
+-   [x] Aplikasi berjalan tanpa installer.
+-   [x] Database berada di folder portable.
+-   [x] Backup dan restore diuji.
 -   [ ] Pengujian dilakukan pada Windows target.
 
 ------------------------------------------------------------------------

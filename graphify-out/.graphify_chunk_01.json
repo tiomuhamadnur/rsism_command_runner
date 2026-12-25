@@ -1,0 +1,399 @@
+{
+  "nodes": [
+    {
+      "id": "blueprint_rim_command_runner",
+      "label": "RIM Command Runner",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_portable_local_first_design",
+      "label": "Portable Local-First Design Principles",
+      "file_type": "rationale",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?1 Prinsip desain",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Portable, local-first, server-centric, explicit execution, observable, safe by default, predictable sequential execution; no installer/runtime/db server dependencies."
+    },
+    {
+      "id": "blueprint_egui_eframe_ui",
+      "label": "egui/eframe Desktop UI",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?4, ?6",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_russh_ssh_layer",
+      "label": "russh SSH Execution Layer",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?4, ?9",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_sqlite_persistence",
+      "label": "SQLite Local Persistence",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?7, ?12",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_credential_store",
+      "label": "Encrypted Credential Store (Master Password)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?8",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Master-password-derived key (Argon2id) + AEAD (AES-256-GCM/ChaCha20-Poly1305) chosen over DPAPI to keep DB portable across machines; master password/key never stored."
+    },
+    {
+      "id": "blueprint_host_key_verification",
+      "label": "SSH Host Key Verification",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?8.2, ?9.1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Never auto-trust host keys; first-use verification and mismatch halt prevent MITM risk."
+    },
+    {
+      "id": "blueprint_execution_orchestrator",
+      "label": "Sequential Command Execution Orchestrator",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?5, ?9, ?10",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Commands run sequentially with stop-on-failure default to avoid cascading actions when server state is unexpected; UI driven by explicit state/event model."
+    },
+    {
+      "id": "blueprint_evidence_txt_export",
+      "label": "TXT Execution Evidence Export",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?11",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_command_category_tag",
+      "label": "Command Category and Tag Model",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?6.5.1, ?7.3-7.5",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "blueprint_execution_history",
+      "label": "Execution History and Snapshots",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?7.6-7.7, Phase 7",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Snapshot server/command data at execution time so history remains meaningful after config changes or deletions."
+    },
+    {
+      "id": "readme_rim_command_runner",
+      "label": "RIM Command Runner (README Overview)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?1",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_master_password_policy",
+      "label": "Master Password & Credential Policy",
+      "file_type": "rationale",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Master Password & Credential",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "rationale": "Master password cannot be reset/recovered; lost password means stored SSH credentials are unrecoverable and DB must be recreated. No DPAPI backup key."
+    },
+    {
+      "id": "readme_portable_layout",
+      "label": "Portable Runtime Layout (data/evidence/logs)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Menjalankan",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    },
+    {
+      "id": "readme_build_toolchain",
+      "label": "Build & Test Toolchain (Rust GNU/MSVC)",
+      "file_type": "concept",
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Build & Test",
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "blueprint_portable_local_first_design",
+      "target": "blueprint_rim_command_runner",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?1 Prinsip desain",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_egui_eframe_ui",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?4",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_russh_ssh_layer",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?4, ?9",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_sqlite_persistence",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?4, ?7",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_credential_store",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?8",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_execution_orchestrator",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?5, ?10",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_evidence_txt_export",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?11",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_command_category_tag",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?6.5.1",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_rim_command_runner",
+      "target": "blueprint_execution_history",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?7.6-7.7",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_host_key_verification",
+      "target": "blueprint_russh_ssh_layer",
+      "relation": "conceptually_related_to",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?9.1",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_credential_store",
+      "target": "blueprint_sqlite_persistence",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?7.1, ?8.1",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_execution_orchestrator",
+      "target": "blueprint_russh_ssh_layer",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?5, ?9",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_execution_orchestrator",
+      "target": "blueprint_evidence_txt_export",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?5 alur 260",
+      "weight": 1.0
+    },
+    {
+      "source": "blueprint_execution_history",
+      "target": "blueprint_sqlite_persistence",
+      "relation": "shares_data_with",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md",
+      "source_location": "?7.6-7.7",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_rim_command_runner",
+      "target": "blueprint_rim_command_runner",
+      "relation": "semantically_similar_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.95,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?1",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_master_password_policy",
+      "target": "blueprint_credential_store",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Master Password & Credential",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_portable_layout",
+      "target": "blueprint_portable_local_first_design",
+      "relation": "implements",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Menjalankan",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_build_toolchain",
+      "target": "blueprint_rim_command_runner",
+      "relation": "references",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Build & Test",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_master_password_policy",
+      "target": "blueprint_portable_local_first_design",
+      "relation": "conceptually_related_to",
+      "confidence": "INFERRED",
+      "confidence_score": 0.75,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\README.md",
+      "source_location": "?Keterbatasan Pemulihan",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [
+    {
+      "id": "core_runtime_stack",
+      "label": "Core Runtime Stack",
+      "nodes": [
+        "blueprint_egui_eframe_ui",
+        "blueprint_russh_ssh_layer",
+        "blueprint_sqlite_persistence",
+        "blueprint_credential_store"
+      ],
+      "relation": "participate_in",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md"
+    },
+    {
+      "id": "execution_evidence_flow",
+      "label": "Execution and Evidence Flow",
+      "nodes": [
+        "blueprint_execution_orchestrator",
+        "blueprint_russh_ssh_layer",
+        "blueprint_evidence_txt_export",
+        "blueprint_execution_history"
+      ],
+      "relation": "form",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "C:\\Users\\mtio\\OneDrive - PT MRT JAKARTA\\Documents\\WEB\\rsism_command_runner\\BLUEPRINT.md"
+    }
+  ],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

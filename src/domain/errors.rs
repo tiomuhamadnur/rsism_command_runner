@@ -25,4 +25,18 @@ pub enum AppError {
     Channel(String),
 }
 
+impl AppError {
+    pub fn user_message(&self) -> String {
+        match self {
+            Self::Ui(message)
+            | Self::Config(message)
+            | Self::Credential(message)
+            | Self::Ssh(message)
+            | Self::Channel(message) => message.clone(),
+            Self::Database(err) => format!("Database error: {err}"),
+            Self::Io(err) => format!("I/O error: {err}"),
+        }
+    }
+}
+
 pub type AppResult<T> = Result<T, AppError>;

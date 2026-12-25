@@ -1,0 +1,147 @@
+use uuid::Uuid;
+
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub struct Category {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub sort_order: usize,
+}
+
+impl Category {
+    pub fn new(name: String, description: String, sort_order: usize) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            name,
+            description,
+            sort_order,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Tag {
+    pub id: String,
+    pub name: String,
+}
+
+impl Tag {
+    pub fn new(name: String) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            name,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Command {
+    pub id: String,
+    pub server_id: String,
+    pub name: String,
+    pub description: String,
+    pub command_text: String,
+    pub timeout_seconds: u64,
+    pub sort_order: usize,
+    pub enabled: bool,
+    pub selected: bool,
+    pub category_id: Option<String>,
+    pub tag_ids: Vec<String>,
+}
+
+impl Command {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        server_id: String,
+        name: String,
+        description: String,
+        command_text: String,
+        timeout_seconds: u64,
+        sort_order: usize,
+        enabled: bool,
+        category_id: Option<String>,
+        tag_ids: Vec<String>,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            server_id,
+            name,
+            description,
+            command_text,
+            timeout_seconds,
+            sort_order,
+            enabled,
+            selected: false,
+            category_id,
+            tag_ids,
+        }
+    }
+
+    pub fn matches_filter(
+        &self,
+        category_id: Option<&str>,
+        tag_id: Option<&str>,
+        search: &str,
+    ) -> bool {
+        if let Some(category) = category_id
+            && self.category_id.as_deref() != Some(category)
+        {
+            return false;
+        }
+        if let Some(tag) = tag_id
+            && !self.tag_ids.iter().any(|id| id == tag)
+        {
+            return false;
+        }
+        let query = search.trim().to_lowercase();
+        if query.is_empty() {
+            return true;
+        }
+        self.name.to_lowercase().contains(&query)
+            || self.description.to_lowercase().contains(&query)
+            || self.command_text.to_lowercase().contains(&query)
+    }
+
+    pub fn has_tag(&self, tag_id: &str) -> bool {
+        self.tag_ids.iter().any(|id| id == tag_id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_command() -> Command {
+        Command::new(
+            "server-1".into(),
+            "Restart Zabbix Agent".into(),
+            "Restart service".into(),
+            "sudo systemctl restart zabbix-agent".into(),
+            60,
+            0,
+            true,
+            Some("cat-service".into()),
+            vec!["tag-restart".into(), "tag-zabbix".into()],
+        )
+    }
+
+    #[test]
+    fn filter_by_category_tag_and_search() {
+        let cmd = sample_command();
+        assert!(cmd.matches_filter(Some("cat-service"), Some("tag-zabbix"), "RESTART"));
+        assert!(!cmd.matches_filter(Some("cat-monitoring"), None, ""));
+        assert!(!cmd.matches_filter(None, Some("tag-other"), ""));
+        assert!(cmd.matches_filter(None, None, "systemctl"));
+        assert!(!cmd.matches_filter(None, None, "postgresql"));
+        assert!(cmd.matches_filter(None, None, "  "));
+    }
+
+    #[test]
+    fn selection_starts_deselected_and_has_tag_works() {
+        let cmd = sample_command();
+        assert!(!cmd.selected);
+        assert!(cmd.has_tag("tag-restart"));
+        assert!(!cmd.has_tag("tag-daily"));
+    }
+}

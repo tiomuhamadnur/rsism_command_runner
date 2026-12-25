@@ -1,4 +1,15 @@
+use crate::domain::command::{Category, Command, Tag};
+use crate::domain::errors::AppResult;
+use crate::domain::execution::{ConsoleLine, ExecutionEvent, LogLevel, separator};
+use crate::domain::server::{ConnectionStatus, Server};
+use crate::security::credential_store::CredentialStore;
+use crate::storage::execution_repository::{ExecutionItemRecord, ExecutionRecord};
+use crate::ssh::host_key::HostKeyInfo;
+use rusqlite::Connection;
 use std::fmt;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, mpsc};
 
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,16 +40,583 @@ impl fmt::Display for AppStatus {
     }
 }
 
-#[derive(Debug)]
+pub enum VaultState {
+    Setup,
+    Locked,
+    Unlocked(CredentialStore),
+    Error(String),
+}
+
+impl VaultState {
+    pub fn store(&self) -> Option<&CredentialStore> {
+        match self {
+            Self::Unlocked(store) => Some(store),
+            _ => None,
+        }
+    }
+
+    pub fn is_unlocked(&self) -> bool {
+        matches!(self, Self::Unlocked(_))
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct VaultDraft {
+    pub master: String,
+    pub confirm: String,
+    pub error: Option<String>,
+}
+
+impl fmt::Debug for VaultDraft {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VaultDraft")
+            .field("master", &"[REDACTED]")
+            .field("confirm", &"[REDACTED]")
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+impl Drop for VaultDraft {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.master.zeroize();
+        self.confirm.zeroize();
+    }
+}
+
+pub struct ActiveExecution {
+    pub server_label: String,
+    pub total: usize,
+    pub finished: usize,
+    pub cancel: Arc<AtomicBool>,
+    pub receiver: mpsc::Receiver<ExecutionEvent>,
+}
+
+#[derive(Debug, Clone)]
+pub struct HostKeyPrompt {
+    pub server_id: String,
+    pub server_label: String,
+    pub host: String,
+    pub port: u16,
+    pub info: HostKeyInfo,
+    pub expected_fingerprint: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub enum TestConnectionOutcome {
+    Success {
+        server_id: String,
+        fingerprint: String,
+    },
+    Failed {
+        server_id: String,
+        message: String,
+    },
+    HostKeyFirstSeen {
+        server_id: String,
+        info: HostKeyInfo,
+    },
+    HostKeyMismatch {
+        server_id: String,
+        expected: String,
+        info: HostKeyInfo,
+    },
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CommandFilters {
+    pub category_id: Option<String>,
+    pub tag_id: Option<String>,
+    pub search: String,
+}
+
+impl CommandFilters {
+    pub fn is_active(&self) -> bool {
+        self.category_id.is_some() || self.tag_id.is_some() || !self.search.trim().is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.category_id = None;
+        self.tag_id = None;
+        self.search.clear();
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HistoryFilters {
+    pub server: Option<String>,
+    pub date: String,
+}
+
+impl HistoryFilters {
+    pub fn is_active(&self) -> bool {
+        self.server.is_some() || !self.date.trim().is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.server = None;
+        self.date.clear();
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerFormMode {
+    Create,
+    Edit,
+}
+
+#[derive(Clone)]
+pub struct ServerDraft {
+    pub mode: ServerFormMode,
+    pub editing_id: Option<String>,
+    pub name: String,
+    pub host: String,
+    pub port: String,
+    pub username: String,
+    pub password: String,
+    pub show_password: bool,
+    pub enabled: bool,
+    pub error: Option<String>,
+}
+
+impl fmt::Debug for ServerDraft {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ServerDraft")
+            .field("mode", &self.mode)
+            .field("editing_id", &self.editing_id)
+            .field("name", &self.name)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("username", &self.username)
+            .field("password", &"[REDACTED]")
+            .field("show_password", &self.show_password)
+            .field("enabled", &self.enabled)
+            .field("error", &self.error)
+            .finish()
+    }
+}
+
+impl Drop for ServerDraft {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.password.zeroize();
+    }
+}
+
+impl ServerDraft {
+    pub fn create() -> Self {
+        Self {
+            mode: ServerFormMode::Create,
+            editing_id: None,
+            name: String::new(),
+            host: String::new(),
+            port: "22".to_string(),
+            username: String::new(),
+            password: String::new(),
+            show_password: false,
+            enabled: true,
+            error: None,
+        }
+    }
+
+    pub fn from_server(server: &Server) -> Self {
+        Self {
+            mode: ServerFormMode::Edit,
+            editing_id: Some(server.id.clone()),
+            name: server.name.clone(),
+            host: server.host.clone(),
+            port: server.port.to_string(),
+            username: server.username.clone(),
+            password: String::new(),
+            show_password: false,
+            enabled: server.enabled,
+            error: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CommandDraft {
+    pub editing_id: Option<String>,
+    pub name: String,
+    pub description: String,
+    pub command_text: String,
+    pub timeout_seconds: String,
+    pub enabled: bool,
+    pub category_id: Option<String>,
+    pub tag_ids: Vec<String>,
+    pub error: Option<String>,
+}
+
+impl CommandDraft {
+    pub fn create() -> Self {
+        Self {
+            editing_id: None,
+            name: String::new(),
+            description: String::new(),
+            command_text: String::new(),
+            timeout_seconds: "60".to_string(),
+            enabled: true,
+            category_id: None,
+            tag_ids: Vec::new(),
+            error: None,
+        }
+    }
+
+    pub fn from_command(command: &Command) -> Self {
+        Self {
+            editing_id: Some(command.id.clone()),
+            name: command.name.clone(),
+            description: command.description.clone(),
+            command_text: command.command_text.clone(),
+            timeout_seconds: command.timeout_seconds.to_string(),
+            enabled: command.enabled,
+            category_id: command.category_id.clone(),
+            tag_ids: command.tag_ids.clone(),
+            error: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum ConfirmationKind {
+    Run {
+        server_id: String,
+        command_ids: Vec<String>,
+    },
+    DeleteServer {
+        server_id: String,
+    },
+    OverwriteFile {
+        path: PathBuf,
+        content: String,
+        label: &'static str,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaxonomyDeleteKind {
+    Category,
+    Tag,
+}
+
+#[derive(Debug, Clone)]
+pub struct TaxonomyDeleteDraft {
+    pub kind: TaxonomyDeleteKind,
+    pub id: String,
+    pub name: String,
+    pub usage_count: usize,
+    pub replacement_id: Option<String>,
+}
+
 pub struct AppState {
     pub status: AppStatus,
+    pub active_execution: Option<ActiveExecution>,
+    pub servers: Vec<Server>,
+    pub commands: Vec<Command>,
+    pub categories: Vec<Category>,
+    pub tags: Vec<Tag>,
+    pub selected_server_id: Option<String>,
+    pub server_draft: Option<ServerDraft>,
+    pub command_draft: Option<CommandDraft>,
+    pub confirmation: Option<ConfirmationKind>,
+    pub taxonomy_open: bool,
+    pub taxonomy_new_category: String,
+    pub taxonomy_new_tag: String,
+    pub taxonomy_delete: Option<TaxonomyDeleteDraft>,
+    pub filters: CommandFilters,
+    pub console_lines: Vec<ConsoleLine>,
+    pub auto_scroll: bool,
+    pub last_execution_id: Option<String>,
+    pub history_open: bool,
+    pub history_records: Vec<ExecutionRecord>,
+    pub history_filters: HistoryFilters,
+    pub history_selected_id: Option<String>,
+    pub history_items: Vec<ExecutionItemRecord>,
+    pub db: Option<Connection>,
+    pub vault: VaultState,
+    pub vault_draft: VaultDraft,
+    pub test_receiver: Option<mpsc::Receiver<TestConnectionOutcome>>,
+    pub host_key_prompt: Option<HostKeyPrompt>,
 }
 
 impl AppState {
-    pub fn new() -> Self {
+    pub fn empty() -> Self {
         Self {
             status: AppStatus::Ready,
+            active_execution: None,
+            servers: Vec::new(),
+            commands: Vec::new(),
+            categories: Vec::new(),
+            tags: Vec::new(),
+            selected_server_id: None,
+            server_draft: None,
+            command_draft: None,
+            confirmation: None,
+            taxonomy_open: false,
+            taxonomy_new_category: String::new(),
+            taxonomy_new_tag: String::new(),
+            taxonomy_delete: None,
+            filters: CommandFilters::default(),
+            console_lines: Vec::new(),
+            auto_scroll: true,
+            last_execution_id: None,
+            history_open: false,
+            history_records: Vec::new(),
+            history_filters: HistoryFilters::default(),
+            history_selected_id: None,
+            history_items: Vec::new(),
+            db: None,
+            vault: VaultState::Locked,
+            vault_draft: VaultDraft::default(),
+            test_receiver: None,
+            host_key_prompt: None,
         }
+    }
+
+    pub fn new() -> Self {
+        let mut state = Self::empty();
+        state.seed_demo_data();
+        state.log(LogLevel::Info, "RIM Command Runner siap (mode fallback memori tanpa database).");
+        state
+    }
+
+    pub fn open_and_load() -> AppResult<Self> {
+        let conn = crate::storage::database::open_database()?;
+        crate::storage::load_state(conn)
+    }
+
+    pub fn lock_vault(&mut self) {
+        for server in &mut self.servers {
+            use zeroize::Zeroize;
+            server.password.zeroize();
+        }
+        self.vault = VaultState::Locked;
+        self.vault_draft = VaultDraft::default();
+        self.server_draft = None;
+        self.command_draft = None;
+        self.confirmation = None;
+        self.test_receiver = None;
+        self.host_key_prompt = None;
+        if matches!(self.status, AppStatus::Connecting | AppStatus::Authenticating) {
+            self.status = AppStatus::Ready;
+        }
+        self.log(LogLevel::Info, "Vault credential dikunci.");
+    }
+
+    pub fn decrypt_server_password(&self, server_id: &str) -> AppResult<Option<String>> {
+        let Some(conn) = self.db.as_ref() else {
+            return Ok(None);
+        };
+        let Some(store) = self.vault.store() else {
+            return Err(crate::domain::errors::AppError::Credential(
+                "Vault credential terkunci.".to_string(),
+            ));
+        };
+        store.decrypt_for_server(conn, server_id)
+    }
+
+    pub(crate) fn seed_demo_data(&mut self) {
+        let cat_service = Category::new("Service Management".into(), "Operasional service".into(), 0);
+        let cat_monitoring = Category::new("Monitoring".into(), "Pemeriksaan status".into(), 1);
+        let cat_system = Category::new("System".into(), "Pemeriksaan sistem".into(), 2);
+        let cat_ids = (
+            cat_service.id.clone(),
+            cat_monitoring.id.clone(),
+            cat_system.id.clone(),
+        );
+        self.categories = vec![cat_service, cat_monitoring, cat_system];
+
+        let tag_restart = Tag::new("restart".into());
+        let tag_status = Tag::new("status-check".into());
+        let tag_zabbix = Tag::new("zabbix".into());
+        let tag_daily = Tag::new("daily-check".into());
+        let tag_ids = (
+            tag_restart.id.clone(),
+            tag_status.id.clone(),
+            tag_zabbix.id.clone(),
+            tag_daily.id.clone(),
+        );
+        self.tags = vec![tag_restart, tag_status, tag_zabbix, tag_daily];
+
+        let server_1 = Server::new(
+            "RHEL-01".into(),
+            "10.10.10.101".into(),
+            22,
+            "admin".into(),
+            String::new(),
+        );
+        let mut server_2 = Server::new(
+            "RHEL-02".into(),
+            "10.10.10.102".into(),
+            2222,
+            "opsadmin".into(),
+            String::new(),
+        );
+        server_2.connection_status = ConnectionStatus::Unknown;
+        let s1 = server_1.id.clone();
+        let s2 = server_2.id.clone();
+        self.servers = vec![server_1, server_2];
+        self.selected_server_id = Some(s1.clone());
+
+        self.commands = vec![
+            Command::new(
+                s1.clone(),
+                "Restart Zabbix Agent".into(),
+                "Restart agent monitoring".into(),
+                "sudo systemctl restart zabbix-agent".into(),
+                60,
+                0,
+                true,
+                Some(cat_ids.0.clone()),
+                vec![tag_ids.0.clone(), tag_ids.2.clone()],
+            ),
+            Command::new(
+                s1.clone(),
+                "Check Zabbix Agent".into(),
+                "Verifikasi status service".into(),
+                "systemctl is-active zabbix-agent".into(),
+                30,
+                1,
+                true,
+                Some(cat_ids.1.clone()),
+                vec![tag_ids.1.clone(), tag_ids.2.clone()],
+            ),
+            Command::new(
+                s1.clone(),
+                "Check Disk Usage".into(),
+                "Pemeriksaan ruang disk".into(),
+                "df -h".into(),
+                30,
+                2,
+                true,
+                Some(cat_ids.2.clone()),
+                vec![tag_ids.3.clone()],
+            ),
+            Command::new(
+                s1.clone(),
+                "Maintenance Snapshot".into(),
+                "Command nonaktif contoh".into(),
+                "uptime".into(),
+                30,
+                3,
+                false,
+                None,
+                Vec::new(),
+            ),
+            Command::new(
+                s2.clone(),
+                "Check Uptime".into(),
+                "Pemeriksaan uptime server".into(),
+                "uptime".into(),
+                30,
+                0,
+                true,
+                Some(cat_ids.2.clone()),
+                vec![tag_ids.3.clone()],
+            ),
+            Command::new(
+                s2,
+                "Check PostgreSQL".into(),
+                "Verifikasi status database".into(),
+                "systemctl is-active postgresql".into(),
+                30,
+                1,
+                true,
+                Some(cat_ids.1.clone()),
+                vec![tag_ids.1.clone()],
+            ),
+        ];
+    }
+
+    pub fn log(&mut self, level: LogLevel, text: impl Into<String>) {
+        self.console_lines.push(ConsoleLine::new(level, text));
+    }
+
+    pub fn push_separator(&mut self) {
+        self.console_lines.push(ConsoleLine::plain(separator()));
+    }
+
+    pub fn selected_server(&self) -> Option<&Server> {
+        self.selected_server_id
+            .as_deref()
+            .and_then(|id| self.servers.iter().find(|s| s.id == id))
+    }
+
+    #[allow(dead_code)]
+    pub fn selected_server_mut(&mut self) -> Option<&mut Server> {
+        let id = self.selected_server_id.clone()?;
+        self.servers.iter_mut().find(|s| s.id == id)
+    }
+
+    pub fn server_commands(&self) -> Vec<&Command> {
+        let Some(server_id) = &self.selected_server_id else {
+            return Vec::new();
+        };
+        let mut items: Vec<&Command> = self
+            .commands
+            .iter()
+            .filter(|c| c.server_id == *server_id)
+            .collect();
+        items.sort_by_key(|c| (c.sort_order, c.name.clone()));
+        items
+    }
+
+    pub fn visible_commands(&self) -> Vec<&Command> {
+        self.server_commands()
+            .into_iter()
+            .filter(|c| {
+                c.matches_filter(
+                    self.filters.category_id.as_deref(),
+                    self.filters.tag_id.as_deref(),
+                    &self.filters.search,
+                )
+            })
+            .collect()
+    }
+
+    pub fn selected_commands(&self) -> Vec<&Command> {
+        self.server_commands()
+            .into_iter()
+            .filter(|c| c.selected && c.enabled)
+            .collect()
+    }
+
+    pub fn is_busy(&self) -> bool {
+        matches!(
+            self.status,
+            AppStatus::Connecting
+                | AppStatus::Authenticating
+                | AppStatus::Running
+                | AppStatus::Cancelling
+        )
+    }
+
+    pub fn category_name(&self, id: Option<&str>) -> Option<&str> {
+        let id = id?;
+        self.categories.iter().find(|c| c.id == id).map(|c| c.name.as_str())
+    }
+
+    pub fn tag_names(&self, tag_ids: &[String]) -> Vec<&str> {
+        tag_ids
+            .iter()
+            .filter_map(|id| self.tags.iter().find(|t| t.id == *id).map(|t| t.name.as_str()))
+            .collect()
+    }
+
+    pub fn console_as_text(&self) -> String {
+        self.console_lines
+            .iter()
+            .map(|line| {
+                if line.timestamp.is_empty() {
+                    line.text.clone()
+                } else {
+                    format!("[{}] [{}] {}", line.timestamp, line.level.label(), line.text)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 }
 
@@ -53,9 +631,37 @@ mod tests {
     use super::*;
 
     #[test]
-    fn initial_state_is_ready() {
+    fn initial_status_ready_with_demo_data() {
         let state = AppState::new();
         assert_eq!(state.status, AppStatus::Ready);
-        assert_eq!(state.status.to_string(), "Ready");
+        assert_eq!(state.servers.len(), 2);
+        assert!(state.selected_server().is_some());
+        assert_eq!(state.selected_commands().len(), 0);
+        assert!(!state.is_busy());
+    }
+
+    #[test]
+    fn filters_do_not_change_selection() {
+        let mut state = AppState::new();
+        let first_id = state.server_commands()[0].id.clone();
+        let cmd = state.commands.iter_mut().find(|c| c.id == first_id).unwrap();
+        cmd.selected = true;
+
+        state.filters.search = "disk".into();
+        assert_eq!(state.visible_commands().len(), 1);
+        assert_eq!(state.selected_commands().len(), 1);
+        state.filters.clear();
+        assert_eq!(state.visible_commands().len(), 4);
+        assert_eq!(state.selected_commands().len(), 1);
+    }
+
+    #[test]
+    fn disabled_command_is_never_selected_for_run() {
+        let mut state = AppState::new();
+        for cmd in &mut state.commands {
+            cmd.selected = true;
+        }
+        assert_eq!(state.selected_commands().len(), 3);
+        assert!(state.selected_commands().iter().all(|c| c.enabled));
     }
 }
