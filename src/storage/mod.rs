@@ -123,12 +123,10 @@ mod tests {
     use uuid::Uuid;
 
     fn open_temp_db(path: &std::path::Path) -> Connection {
+        let existed = path.exists();
         let conn = Connection::open(path).unwrap();
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
-        conn.execute_batch(include_str!("../../migrations/0001_initial.sql"))
-            .unwrap();
-        conn.execute_batch(include_str!("../../migrations/0002_credential_store.sql"))
-            .unwrap();
+        migrations::run(&conn, existed).unwrap();
         conn
     }
 
@@ -160,7 +158,7 @@ mod tests {
             let category_id = state.categories.last().unwrap().id.clone();
             let tag_id = state.tags[0].id.clone();
             state.commands.push(Command::new(
-                server_id,
+                Some(server_id),
                 "Check Load".into(),
                 String::new(),
                 "uptime".into(),
@@ -193,7 +191,7 @@ mod tests {
                 .iter()
                 .find(|c| c.name == "Check Load")
                 .expect("command persisted");
-            assert_eq!(cmd.server_id, server.id);
+            assert_eq!(cmd.server_id.as_deref(), Some(server.id.as_str()));
             assert_eq!(cmd.command_text, "uptime");
             assert_eq!(cmd.tag_ids.len(), 1);
             assert!(cmd.category_id.is_some());

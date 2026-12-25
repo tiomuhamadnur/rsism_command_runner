@@ -6,6 +6,7 @@ use rusqlite::Connection;
 
 pub const DEFAULT_RETENTION: usize = 500;
 
+#[allow(dead_code)]
 pub fn open_history(state: &mut AppState) {
     if let Err(err) = reload_history(state) {
         state.log(LogLevel::Error, format!("Gagal memuat history: {err}"));
@@ -105,12 +106,17 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(include_str!("../../migrations/0001_initial.sql"))
             .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0002_credential_store.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0003_multi_server.sql"))
+            .unwrap();
         conn
     }
 
     fn record(id: &str, server: &str, started: &str) -> ExecutionRecord {
         ExecutionRecord {
             id: id.into(),
+            batch_id: None,
             server_id: None,
             server_name_snapshot: server.into(),
             host_snapshot: "10.10.10.101".into(),

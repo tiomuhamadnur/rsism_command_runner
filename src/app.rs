@@ -43,6 +43,8 @@ impl RimApp {
             self.state.taxonomy_open = false;
         } else if self.state.history_open {
             history_service::close_history(&mut self.state);
+        } else if self.state.tab != crate::state::AppTab::Run {
+            self.state.tab = crate::state::AppTab::Run;
         }
     }
 }
@@ -67,9 +69,7 @@ impl eframe::App for RimApp {
         crate::ui::server_form::show_modal(&ctx, &mut self.state);
         crate::ui::command_form::show_modal(&ctx, &mut self.state);
         crate::ui::confirmation::show_modal(&ctx, &mut self.state);
-        crate::ui::taxonomy::show_modal(&ctx, &mut self.state);
         crate::ui::vault::show_modal(&ctx, &mut self.state);
         crate::ui::host_key::show_modal(&ctx, &mut self.state);
-        crate::ui::history::show_modal(&ctx, &mut self.state);
     }
 }

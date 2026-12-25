@@ -6,9 +6,6 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
     let Some(draft) = state.command_draft.clone() else {
         return false;
     };
-    let Some(server_id) = state.selected_server_id.clone() else {
-        return false;
-    };
 
     let name = draft.name.trim().to_string();
     let command_text = draft.command_text.trim().to_string();
@@ -31,7 +28,11 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
         return false;
     }
 
-    let next_order = state.server_commands().len();
+    let next_order = state.commands.len();
+    let clean_server_id = draft
+        .server_id
+        .clone()
+        .filter(|id| state.servers.iter().any(|s| s.id == *id));
     let clean_tags = draft
         .tag_ids
         .iter()
@@ -45,6 +46,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
 
     if let Some(id) = draft.editing_id.clone() {
         if let Some(command) = state.commands.iter_mut().find(|c| c.id == id) {
+            command.server_id = clean_server_id;
             command.name = name;
             command.description = draft.description.trim().to_string();
             command.command_text = command_text;
@@ -60,7 +62,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
         }
     } else {
         let mut command = Command::new(
-            server_id,
+            clean_server_id,
             name,
             draft.description.trim().to_string(),
             command_text,
@@ -84,7 +86,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
 }
 
 pub fn start_create_command(state: &mut AppState) {
-    if state.is_busy() || state.selected_server_id.is_none() {
+    if state.is_busy() {
         return;
     }
     state.command_draft = Some(CommandDraft::create());
@@ -309,7 +311,7 @@ mod tests {
 
         state.filters.clear();
         select_visible(&mut state, true, true);
-        assert_eq!(state.selected_commands().len(), 3);
+        assert_eq!(state.selected_commands().len(), 4);
     }
 
     #[test]

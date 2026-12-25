@@ -80,6 +80,8 @@ impl fmt::Display for ExecutionStatus {
 pub struct ConsoleLine {
     pub timestamp: String,
     pub level: LogLevel,
+    pub server_id: Option<String>,
+    pub server_name: Option<String>,
     pub text: String,
 }
 
@@ -92,14 +94,45 @@ impl ConsoleLine {
         Self {
             timestamp,
             level,
+            server_id: None,
+            server_name: None,
             text: text.into(),
         }
     }
 
+    pub fn for_server(
+        level: LogLevel,
+        server_id: String,
+        server_name: String,
+        text: impl Into<String>,
+    ) -> Self {
+        let mut line = Self::new(level, text);
+        line.server_id = Some(server_id);
+        line.server_name = Some(server_name);
+        line
+    }
+
+    #[allow(dead_code)]
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             timestamp: String::new(),
             level: LogLevel::Stdout,
+            server_id: None,
+            server_name: None,
+            text: text.into(),
+        }
+    }
+
+    pub fn plain_for_server(
+        server_id: String,
+        server_name: String,
+        text: impl Into<String>,
+    ) -> Self {
+        Self {
+            timestamp: String::new(),
+            level: LogLevel::Stdout,
+            server_id: Some(server_id),
+            server_name: Some(server_name),
             text: text.into(),
         }
     }
@@ -107,6 +140,8 @@ impl ConsoleLine {
 
 #[derive(Clone, Debug)]
 pub struct ExecutionEvent {
+    pub server_id: String,
+    pub server_name: String,
     pub level: LogLevel,
     pub text: String,
     pub outcome: Option<ExecutionOutcome>,
@@ -117,8 +152,15 @@ pub struct ExecutionEvent {
 }
 
 impl ExecutionEvent {
-    pub fn line(level: LogLevel, text: impl Into<String>) -> Self {
+    pub fn line(
+        server_id: &str,
+        server_name: &str,
+        level: LogLevel,
+        text: impl Into<String>,
+    ) -> Self {
         Self {
+            server_id: server_id.to_string(),
+            server_name: server_name.to_string(),
             level,
             text: text.into(),
             outcome: None,
@@ -129,8 +171,16 @@ impl ExecutionEvent {
         }
     }
 
-    pub fn finished(outcome: ExecutionOutcome, exit_code: Option<i32>, duration_ms: u64) -> Self {
+    pub fn finished(
+        server_id: &str,
+        server_name: &str,
+        outcome: ExecutionOutcome,
+        exit_code: Option<i32>,
+        duration_ms: u64,
+    ) -> Self {
         Self {
+            server_id: server_id.to_string(),
+            server_name: server_name.to_string(),
             level: match outcome {
                 ExecutionOutcome::Success | ExecutionOutcome::Simulated => LogLevel::Success,
                 ExecutionOutcome::Failed | ExecutionOutcome::Unknown => LogLevel::Error,
@@ -145,8 +195,15 @@ impl ExecutionEvent {
         }
     }
 
-    pub fn final_status(status: ExecutionStatus, execution_id: Option<String>) -> Self {
+    pub fn final_status(
+        server_id: &str,
+        server_name: &str,
+        status: ExecutionStatus,
+        execution_id: Option<String>,
+    ) -> Self {
         Self {
+            server_id: server_id.to_string(),
+            server_name: server_name.to_string(),
             level: LogLevel::Info,
             text: String::new(),
             outcome: None,

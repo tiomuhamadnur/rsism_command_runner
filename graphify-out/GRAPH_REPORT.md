@@ -1,43 +1,43 @@
 # Graph Report - rsism_command_runner  (2026-12-25)
 
 ## Corpus Check
-- 50 files · ~29,350 words
+- 51 files · ~33,687 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 1, .ico 1, .rc 1)
 
 ## Summary
-- 713 nodes · 1857 edges · 46 communities (38 shown, 8 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 108 edges (avg confidence: 0.82)
+- 770 nodes · 2010 edges · 56 communities (41 shown, 15 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 138 edges (avg confidence: 0.82)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ef7dd789`
+- Built from commit: `6a6102e6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - execution_service.rs
 - AppResult
-- qa.rs
+- database.rs
 - history_service.rs
-- state.rs
+- Command
 - AppState
-- vault_service.rs
-- card_frame
-- client.rs
+- ServerDraft
 - layout.rs
+- client.rs
+- evidence_service.rs
 - RIM Command Runner --- BLUEPRINT
 - ssh/host_key.rs
 - .channel_open_session
 - RimApp
 - connection_service.rs
 - 0001_initial.sql
-- ui/mod.rs
+- state.rs
 - 6. Rancangan UI/UX
 - AppError
 - 7. Data Model SQLite
 - server_service.rs
-- ConnectionStatus
+- vault_service.rs
 - connect_authenticated
 - 9. SSH Execution Engine
 - RIM Command Runner
@@ -48,7 +48,7 @@
 - 15. Test Plan
 - SshConnection
 - HostKeyVerification
-- MonospaceIf
+- ServerJobState
 - 12. Portable Folder Structure
 - 18. Catatan untuk AI Coding Agent
 - 1. Ringkasan Produk
@@ -58,75 +58,84 @@
 - TaxonomyDeleteKind
 - 0002_credential_store.sql
 - rim-command-runner
+- AppStatus
+- .new
+- CommandFilters
+- TestConnectionOutcome
+- CommandDraft
 
 ## God Nodes (most connected - your core abstractions)
-1. `AppState` - 135 edges
+1. `AppState` - 153 edges
 2. `AppResult` - 83 edges
-3. `RIM Command Runner --- BLUEPRINT` - 31 edges
-4. `LogLevel` - 30 edges
-5. `Ui` - 21 edges
-6. `show()` - 20 edges
-7. `card_frame()` - 19 edges
-8. `run_real_execution()` - 18 edges
-9. `ExecutionEvent` - 18 edges
-10. `Server` - 18 edges
+3. `LogLevel` - 32 edges
+4. `RIM Command Runner --- BLUEPRINT` - 31 edges
+5. `h_rule()` - 27 edges
+6. `Ui` - 27 edges
+7. `show()` - 21 edges
+8. `Command` - 20 edges
+9. `Server` - 20 edges
+10. `primary_button()` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `main()` --references--> `AppResult`  [INFERRED]
-  src/main.rs → src/domain/errors.rs
 - `filename_suggestion_is_sanitized()` --calls--> `suggest_evidence_filename()`  [INFERRED]
   src/application/execution_service.rs → src/application/evidence_service.rs
 - `evidence_for_execution()` --calls--> `render_evidence()`  [INFERRED]
   src/application/evidence_service.rs → src/export/txt_exporter.rs
 - `history_for()` --references--> `ExecutionItemRecord`  [INFERRED]
   src/application/execution_service.rs → src/storage/execution_repository.rs
-- `show_detail_header()` --calls--> `format_timestamp()`  [INFERRED]
+- `show_history_detail()` --calls--> `format_timestamp()`  [INFERRED]
+  src/ui/history.rs → src/export/txt_exporter.rs
+- `show_history_table()` --calls--> `format_timestamp()`  [INFERRED]
   src/ui/history.rs → src/export/txt_exporter.rs
 
 ## Import Cycles
 - 1-file cycle: `src/ssh/client.rs -> src/ssh/client.rs`
+- 2-file cycle: `src/ui/command_list.rs -> src/ui/layout.rs -> src/ui/command_list.rs`
+- 2-file cycle: `src/ui/console.rs -> src/ui/layout.rs -> src/ui/console.rs`
+- 2-file cycle: `src/ui/history.rs -> src/ui/layout.rs -> src/ui/history.rs`
+- 2-file cycle: `src/ui/layout.rs -> src/ui/server_list.rs -> src/ui/layout.rs`
 
-## Communities (46 total, 8 thin omitted)
+## Communities (56 total, 15 thin omitted)
 
 ### Community 0 - "execution_service.rs"
-Cohesion: 0.06
-Nodes (55): buffered_lines_reassemble_split_packets(), cancellation_marks_running_cancelled_and_pending_skipped(), classify_run(), closing_receiver_during_execution_keeps_history_consistent(), command_without_output_marks_empty_and_succeeds(), CommandSnapshot, ExecutionTarget, final_status() (+47 more)
+Cohesion: 0.05
+Nodes (62): buffered_lines_reassemble_split_packets(), cancel_execution(), cancellation_marks_running_cancelled_and_pending_skipped(), classify_run(), closing_receiver_during_execution_keeps_history_consistent(), command_without_output_marks_empty_and_succeeds(), CommandSnapshot, effective_concurrency() (+54 more)
 
 ### Community 1 - "AppResult"
 Cohesion: 0.07
-Nodes (53): Category, Tag, AppResult, Server, corrupted_credential_is_rejected(), CredentialStore, get_credential(), has_credential() (+45 more)
+Nodes (53): Category, Tag, AppResult, Server, main(), corrupted_credential_is_rejected(), CredentialStore, get_credential() (+45 more)
 
-### Community 2 - "qa.rs"
-Cohesion: 0.08
-Nodes (31): empty_server_name_falls_back(), evidence_folder(), evidence_for_execution(), evidence_for_execution_loads_snapshot_without_credentials(), parent_dir(), request_evidence_export(), save_text(), suggest_evidence_filename() (+23 more)
+### Community 2 - "database.rs"
+Cohesion: 0.25
+Nodes (15): app_dir(), backup_database(), data_dir(), db_path(), evidence_dir(), logs_dir(), open_connection(), open_connection_at() (+7 more)
 
 ### Community 3 - "history_service.rs"
-Cohesion: 0.12
-Nodes (40): apply_retention(), close_history(), date_filter_matches_displayed_local_date(), DEFAULT_RETENTION, filters_by_server_and_date(), item(), mem_db(), open_history() (+32 more)
+Cohesion: 0.08
+Nodes (47): apply_retention(), date_filter_matches_displayed_local_date(), DEFAULT_RETENTION, filters_by_server_and_date(), item(), mem_db(), open_history(), prune_now() (+39 more)
 
-### Community 4 - "state.rs"
-Cohesion: 0.05
-Nodes (20): Command, filter_by_category_tag_and_search(), sample_command(), selection_starts_deselected_and_has_tag_works(), ActiveExecution, CommandDraft, CommandFilters, ConfirmationKind (+12 more)
+### Community 4 - "Command"
+Cohesion: 0.08
+Nodes (12): Command, filter_by_category_tag_and_search(), sample_command(), selection_starts_deselected_and_has_tag_works(), ConnectionStatus, Error, Offline, Online (+4 more)
 
 ### Community 5 - "AppState"
-Cohesion: 0.11
-Nodes (31): add_category(), add_tag(), category_usage_count(), confirm_delete_taxonomy(), delete_command(), deleting_used_category_requires_replacement_and_preserves_commands(), move_command(), normalize_order() (+23 more)
+Cohesion: 0.12
+Nodes (23): add_category(), add_tag(), category_usage_count(), confirm_delete_taxonomy(), delete_command(), deleting_used_category_requires_replacement_and_preserves_commands(), move_command(), normalize_order() (+15 more)
 
-### Community 6 - "vault_service.rs"
-Cohesion: 0.07
-Nodes (25): lock_vault(), save_server_encrypts_password_and_requires_unlock_to_read(), setup_master(), setup_rejects_short_or_mismatched_master(), submit_vault_draft(), unlock_vault(), AppStatus, Authenticating (+17 more)
+### Community 6 - "ServerDraft"
+Cohesion: 0.18
+Nodes (4): ServerDraft, ServerFormMode, Create, Edit
 
-### Community 7 - "card_frame"
-Cohesion: 0.17
-Nodes (15): reveal_server_password(), show_modal(), show_delete_server_confirmation(), show_modal(), show_overwrite_confirmation(), show_run_confirmation(), show_modal(), card_frame() (+7 more)
+### Community 7 - "layout.rs"
+Cohesion: 0.08
+Nodes (56): Ui, AppTab, History, Run, Taxonomy, show_modal(), col_header(), row_actions() (+48 more)
 
 ### Community 8 - "client.rs"
 Cohesion: 0.10
 Nodes (16): append_capped(), append_capped_respects_utf8_char_boundaries(), AUTH_TIMEOUT, CONNECT_TIMEOUT, execute_command(), execute_command_respects_timeout_and_cancellation(), execute_command_streams_stdout_stderr_and_exit_codes(), HostKeyInspection (+8 more)
 
-### Community 9 - "layout.rs"
-Cohesion: 0.16
-Nodes (16): Ui, secondary_small(), show_filters(), level_colors(), render_line(), show(), show_detail_header(), show_item() (+8 more)
+### Community 9 - "evidence_service.rs"
+Cohesion: 0.12
+Nodes (23): empty_server_name_falls_back(), evidence_folder(), evidence_for_execution(), evidence_for_execution_loads_snapshot_without_credentials(), parent_dir(), request_evidence_export(), save_text(), suggest_evidence_filename() (+15 more)
 
 ### Community 10 - "RIM Command Runner --- BLUEPRINT"
 Cohesion: 0.09
@@ -141,20 +150,16 @@ Cohesion: 0.18
 Nodes (4): Channel, DropSessionHandler, ExecHandler, LocalSshHandler
 
 ### Community 13 - "RimApp"
-Cohesion: 0.15
-Nodes (4): RimApp, drain_events(), main(), apply_style()
+Cohesion: 0.20
+Nodes (3): RimApp, drain_events(), close_history()
 
 ### Community 14 - "connection_service.rs"
-Cohesion: 0.24
-Nodes (13): accept_host_key(), apply_outcome(), can_test_connection(), drain_results(), first_seen_prompt_does_not_authenticate_and_accept_triggers_test(), mismatch_prompt_rejects_without_changing_stored_key(), open_temp_db(), reject_host_key() (+5 more)
+Cohesion: 0.25
+Nodes (12): accept_host_key(), apply_outcome(), can_test_connection(), drain_results(), first_seen_prompt_does_not_authenticate_and_accept_triggers_test(), mismatch_prompt_rejects_without_changing_stored_key(), open_temp_db(), queue_host_key_prompt() (+4 more)
 
 ### Community 15 - "0001_initial.sql"
-Cohesion: 0.26
-Nodes (12): categories, command_tags, commands, execution_items, executions, idx_command_tags_tag_id, idx_commands_server_id, idx_execution_items_execution_id (+4 more)
-
-### Community 16 - "ui/mod.rs"
-Cohesion: 0.19
-Nodes (4): AUTHOR_NAME, LINKEDIN_URL, Palette, widget()
+Cohesion: 0.20
+Nodes (15): categories, command_tags, commands, execution_items, executions, idx_command_tags_tag_id, idx_commands_server_id, idx_execution_items_execution_id (+7 more)
 
 ### Community 17 - "6. Rancangan UI/UX"
 Cohesion: 0.18
@@ -169,12 +174,12 @@ Cohesion: 0.20
 Nodes (10): 7.1 Table: servers, 7.2 Table: commands, 7.3 Table: categories, 7.3 Table: ssh_host_keys, 7.4 Table: tags, 7.5 Table: command_tags, 7.6 Database rules, 7.6 Table: executions (+2 more)
 
 ### Community 20 - "server_service.rs"
-Cohesion: 0.33
-Nodes (9): create_and_delete_server_cascades_commands(), delete_server(), request_delete_server(), save_server_draft(), select_server(), start_create_server(), start_edit_server(), validation_rejects_invalid_port_and_empty_name() (+1 more)
+Cohesion: 0.26
+Nodes (12): stored_fingerprint(), create_and_delete_server_cascades_commands(), delete_server(), request_delete_server(), save_server_draft(), select_server(), set_visible_servers_checked(), start_create_server() (+4 more)
 
-### Community 21 - "ConnectionStatus"
-Cohesion: 0.25
-Nodes (5): ConnectionStatus, Error, Offline, Online, Unknown
+### Community 21 - "vault_service.rs"
+Cohesion: 0.33
+Nodes (8): lock_vault(), reveal_server_password(), save_server_encrypts_password_and_requires_unlock_to_read(), setup_master(), setup_rejects_short_or_mismatched_master(), submit_vault_draft(), unlock_vault(), VaultDraft
 
 ### Community 22 - "connect_authenticated"
 Cohesion: 0.33
@@ -212,6 +217,10 @@ Nodes (4): 15. Test Plan, Functional tests, Operational tests, Security tests
 Cohesion: 0.50
 Nodes (4): HostKeyVerification, FirstSeen, Matched, Mismatch
 
+### Community 32 - "ServerJobState"
+Cohesion: 0.20
+Nodes (7): ServerJobState, Cancelled, Failed, Partial, Queued, Running, Success
+
 ### Community 33 - "12. Portable Folder Structure"
 Cohesion: 0.67
 Nodes (3): 12. Portable Folder Structure, Portabilitas credential, Portable rules
@@ -240,25 +249,37 @@ Nodes (3): 4. Teknologi yang Direkomendasikan, Catatan pemilihan library, Target
 Cohesion: 0.67
 Nodes (3): TaxonomyDeleteKind, Category, Tag
 
+### Community 46 - "AppStatus"
+Cohesion: 0.22
+Nodes (9): AppStatus, Authenticating, Cancelling, Completed, Connecting, Failed, Partial, Ready (+1 more)
+
+### Community 48 - "CommandFilters"
+Cohesion: 0.29
+Nodes (3): CommandFilters, filters_do_not_change_selection(), HistoryFilters
+
+### Community 49 - "TestConnectionOutcome"
+Cohesion: 0.40
+Nodes (5): TestConnectionOutcome, Failed, HostKeyFirstSeen, HostKeyMismatch, Success
+
 ## Knowledge Gaps
-- **55 isolated node(s):** `rim-command-runner`, `Config`, `Database`, `Io`, `Credential` (+50 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 220 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **64 isolated node(s):** `Info`, `Command`, `Stdout`, `Stderr`, `Success` (+59 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 237 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AppState` connect `AppState` to `execution_service.rs`, `AppResult`, `qa.rs`, `history_service.rs`, `state.rs`, `vault_service.rs`, `card_frame`, `layout.rs`, `RimApp`, `connection_service.rs`, `server_service.rs`?**
-  _High betweenness centrality (0.238) - this node is a cross-community bridge._
-- **What connects `rim-command-runner`, `Config`, `Database` to the rest of the system?**
-  _55 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `AppState` connect `AppState` to `execution_service.rs`, `AppResult`, `history_service.rs`, `Command`, `ServerDraft`, `layout.rs`, `evidence_service.rs`, `RimApp`, `connection_service.rs`, `.new`, `state.rs`, `AppStatus`, `CommandDraft`, `CommandFilters`, `server_service.rs`, `vault_service.rs`, `TestConnectionOutcome`?**
+  _High betweenness centrality (0.239) - this node is a cross-community bridge._
+- **Are the 15 inferred relationships involving `h_rule()` (e.g. with `show_modal()` and `show_action_bar()`) actually correct?**
+  _`h_rule()` has 15 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `Info`, `Command`, `Stdout` to the rest of the system?**
+  _64 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `execution_service.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.05510388437217705 - nodes in this community are weakly interconnected._
-- **Why does `AppResult` connect `AppResult` to `execution_service.rs`, `qa.rs`, `history_service.rs`, `state.rs`, `client.rs`, `ssh/host_key.rs`, `RimApp`, `AppError`, `connect_authenticated`, `test_connection`?**
-  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+  _Cohesion score 0.05143570536828964 - nodes in this community are weakly interconnected._
+- **Why does `AppResult` connect `AppResult` to `database.rs`, `history_service.rs`, `client.rs`, `evidence_service.rs`, `ssh/host_key.rs`, `state.rs`, `AppError`, `connect_authenticated`, `test_connection`?**
+  _High betweenness centrality (0.122) - this node is a cross-community bridge._
 - **Should `AppResult` be split into smaller, more focused modules?**
-  _Cohesion score 0.07497565725413827 - nodes in this community are weakly interconnected._
-- **Why does `LogLevel` connect `execution_service.rs` to `AppResult`, `qa.rs`, `history_service.rs`, `state.rs`, `AppState`, `vault_service.rs`, `layout.rs`, `connection_service.rs`, `server_service.rs`?**
+  _Cohesion score 0.06641198942109904 - nodes in this community are weakly interconnected._
+- **Why does `LogLevel` connect `execution_service.rs` to `AppResult`, `history_service.rs`, `AppState`, `layout.rs`, `evidence_service.rs`, `connection_service.rs`, `.new`, `state.rs`, `server_service.rs`, `vault_service.rs`?**
   _High betweenness centrality (0.034) - this node is a cross-community bridge._
-- **Should `qa.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.0797872340425532 - nodes in this community are weakly interconnected._

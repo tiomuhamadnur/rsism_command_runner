@@ -117,10 +117,7 @@ mod tests {
     fn save_server_encrypts_password_and_requires_unlock_to_read() {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         conn.execute_batch("PRAGMA foreign_keys = ON;").unwrap();
-        conn.execute_batch(include_str!("../../migrations/0001_initial.sql"))
-            .unwrap();
-        conn.execute_batch(include_str!("../../migrations/0002_credential_store.sql"))
-            .unwrap();
+        crate::storage::migrations::run(&conn, false).unwrap();
         let mut state = crate::storage::load_state(conn).unwrap();
         assert!(matches!(state.vault, VaultState::Setup));
         assert!(setup_master(&mut state, "master-password", "master-password"));

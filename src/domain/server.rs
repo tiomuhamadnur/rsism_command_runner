@@ -32,6 +32,7 @@ pub struct Server {
     pub username: String,
     pub password: String,
     pub enabled: bool,
+    pub selected: bool,
     pub connection_status: ConnectionStatus,
 }
 
@@ -45,6 +46,7 @@ impl fmt::Debug for Server {
             .field("username", &self.username)
             .field("password", &"[REDACTED]")
             .field("enabled", &self.enabled)
+            .field("selected", &self.selected)
             .field("connection_status", &self.connection_status)
             .finish()
     }
@@ -67,6 +69,7 @@ impl Server {
             username,
             password,
             enabled: true,
+            selected: false,
             connection_status: ConnectionStatus::Unknown,
         }
     }

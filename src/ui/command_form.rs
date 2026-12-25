@@ -1,34 +1,39 @@
 use crate::application::command_service;
 use crate::state::AppState;
-use crate::ui::{P, card_frame, primary_button};
-use egui::{Color32, CornerRadius, RichText};
+use crate::ui::{P, h_rule, modal_frame, primary_button, secondary_button};
+use egui::{Color32, RichText};
 
 pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let Some(draft) = state.command_draft.clone() else {
         return;
     };
     egui::Modal::new(egui::Id::unique("command_form_modal"))
-        .frame(
-            card_frame()
-                .inner_margin(20.0)
-                .fill(Color32::WHITE)
-                .corner_radius(CornerRadius::same(12)),
-        )
-        .backdrop_color(Color32::from_black_alpha(70))
+        .frame(modal_frame())
+        .backdrop_color(Color32::from_black_alpha(75))
         .show(ctx, |ui| {
             ui.set_max_width(540.0);
-            ui.heading(if draft.editing_id.is_some() {
-                "Edit Command"
-            } else {
-                "Add Command"
-            });
-            ui.separator();
+            ui.heading(
+                RichText::new(if draft.editing_id.is_some() {
+                    "Edit Command"
+                } else {
+                    "Tambah Command"
+                })
+                .size(16.0)
+                .color(P.text),
+            );
             ui.add_space(4.0);
+            h_rule(ui);
+            ui.add_space(8.0);
 
             let mut next = draft.clone();
             let mut submit = false;
             let mut cancelled = false;
             let mut cmd_focused = false;
+            let servers: Vec<(String, String)> = state
+                .servers
+                .iter()
+                .map(|s| (s.id.clone(), s.name.clone()))
+                .collect();
             let categories: Vec<(String, String)> = state
                 .categories
                 .iter()
@@ -44,17 +49,18 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                 .num_columns(2)
                 .spacing([12.0, 10.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Name *").strong());
+                    ui.label(RichText::new("Nama *").strong());
                     ui.add(
                         egui::TextEdit::singleline(&mut next.name)
-                            .hint_text("Restart Zabbix Agent")
+                            .hint_text("Contoh: Cek Disk Usage")
                             .desired_width(340.0),
                     );
                     ui.end_row();
 
-                    ui.label("Description");
+                    ui.label("Deskripsi");
                     ui.add(
                         egui::TextEdit::singleline(&mut next.description)
+                            .hint_text("Opsional")
                             .desired_width(340.0),
                     );
                     ui.end_row();
@@ -63,27 +69,46 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                     let cmd_response = ui.add(
                         egui::TextEdit::multiline(&mut next.command_text)
                             .font(egui::TextStyle::Monospace)
-                            .hint_text("sudo systemctl restart zabbix-agent")
+                            .hint_text("df -h")
                             .desired_rows(3)
                             .desired_width(340.0),
                     );
                     cmd_focused = cmd_response.has_focus();
                     ui.end_row();
 
-                    ui.label(RichText::new("Timeout (seconds) *").strong());
+                    ui.label(RichText::new("Scope Server").strong());
+                    let selected_scope = next
+                        .server_id
+                        .as_deref()
+                        .and_then(|id| servers.iter().find(|(sid, _)| sid == id).map(|(_, n)| n.as_str()))
+                        .unwrap_or("Global (Semua Server)")
+                        .to_string();
+                    egui::ComboBox::from_id_salt("command_scope")
+                        .selected_text(selected_scope)
+                        .width(220.0)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut next.server_id, None, "Global (Semua Server)");
+                            for (id, name) in &servers {
+                                ui.selectable_value(&mut next.server_id, Some(id.clone()), name);
+                            }
+                        });
+                    ui.end_row();
+
+                    ui.label(RichText::new("Timeout (detik) *").strong());
                     ui.add(egui::TextEdit::singleline(&mut next.timeout_seconds).desired_width(90.0));
                     ui.end_row();
 
-                    ui.label("Category");
+                    ui.label("Kategori");
                     let mut category = next.category_id.clone();
                     let cat_name = state
                         .category_name(category.as_deref())
-                        .unwrap_or("None")
+                        .unwrap_or("Tanpa Kategori")
                         .to_string();
                     egui::ComboBox::from_id_salt("command_category")
                         .selected_text(cat_name)
+                        .width(180.0)
                         .show_ui(ui, |ui| {
-                            ui.selectable_value(&mut category, None, "None");
+                            ui.selectable_value(&mut category, None, "Tanpa Kategori");
                             for (id, name) in &categories {
                                 ui.selectable_value(&mut category, Some(id.clone()), name);
                             }
@@ -91,7 +116,7 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                     next.category_id = category;
                     ui.end_row();
 
-                    ui.label("Tags");
+                    ui.label("Tag");
                     ui.horizontal_wrapped(|ui| {
                         if tags.is_empty() {
                             ui.label(RichText::new("Belum ada tag").color(P.text_muted));
@@ -111,26 +136,35 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                     });
                     ui.end_row();
 
-                    ui.label("Enabled");
-                    ui.checkbox(&mut next.enabled, "");
+                    ui.label("Aktif");
+                    ui.checkbox(&mut next.enabled, "Dapat dipilih untuk dijalankan");
                     ui.end_row();
                 });
 
             if let Some(error) = &next.error {
-                ui.add_space(4.0);
+                ui.add_space(6.0);
                 ui.label(RichText::new(error).color(P.danger).strong());
             }
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Tip: Tekan Ctrl+Enter untuk simpan saat berada di kolom command.")
+                    .size(11.0)
+                    .color(P.text_muted),
+            );
             ui.add_space(10.0);
-            ui.separator();
+            h_rule(ui);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.button("Cancel").clicked() {
+                if ui.add(secondary_button("Batal")).clicked() {
                     cancelled = true;
                 }
-                ui.add_space((ui.available_width() - 110.0).max(0.0));
-                if ui.add(primary_button("Save Command")).clicked() {
-                    submit = true;
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.add(primary_button("Simpan Command")).clicked() {
+                        submit = true;
+                    }
+                });
             });
+
             let pressed_submit_key = ui.input(|i| {
                 i.key_pressed(egui::Key::Enter) && (!cmd_focused || i.modifiers.command)
             });

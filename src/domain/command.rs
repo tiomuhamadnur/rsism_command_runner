@@ -38,7 +38,8 @@ impl Tag {
 #[derive(Clone, Debug)]
 pub struct Command {
     pub id: String,
-    pub server_id: String,
+    /// `None` means global command usable on all selected servers.
+    pub server_id: Option<String>,
     pub name: String,
     pub description: String,
     pub command_text: String,
@@ -53,7 +54,7 @@ pub struct Command {
 impl Command {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        server_id: String,
+        server_id: Option<String>,
         name: String,
         description: String,
         command_text: String,
@@ -75,6 +76,18 @@ impl Command {
             selected: false,
             category_id,
             tag_ids,
+        }
+    }
+
+    #[allow(dead_code)]
+    pub fn is_global(&self) -> bool {
+        self.server_id.is_none()
+    }
+
+    pub fn applies_to_server(&self, server_id: &str) -> bool {
+        match self.server_id.as_deref() {
+            None => true,
+            Some(id) => id == server_id,
         }
     }
 
@@ -114,7 +127,7 @@ mod tests {
 
     fn sample_command() -> Command {
         Command::new(
-            "server-1".into(),
+            Some("server-1".into()),
             "Restart Zabbix Agent".into(),
             "Restart service".into(),
             "sudo systemctl restart zabbix-agent".into(),

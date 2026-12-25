@@ -85,12 +85,74 @@ impl Drop for VaultDraft {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AppTab {
+    #[default]
+    Run,
+    History,
+    Taxonomy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServerJobState {
+    Queued,
+    Running,
+    Success,
+    Partial,
+    Failed,
+    Cancelled,
+}
+
+impl ServerJobState {
+    #[allow(dead_code)]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Queued => "Antre",
+            Self::Running => "Berjalan",
+            Self::Success => "Sukses",
+            Self::Partial => "Sebagian",
+            Self::Failed => "Gagal",
+            Self::Cancelled => "Batal",
+        }
+    }
+
+    pub fn is_done(self) -> bool {
+        !matches!(self, Self::Queued | Self::Running)
+    }
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Clone)]
+pub struct ServerJobProgress {
+    pub server_id: String,
+    pub server_name: String,
+    pub address: String,
+    pub state: ServerJobState,
+    pub total: usize,
+    pub finished: usize,
+    pub execution_id: Option<String>,
+}
+
+#[allow(dead_code)]
 pub struct ActiveExecution {
+    pub batch_id: String,
     pub server_label: String,
     pub total: usize,
     pub finished: usize,
+    pub max_concurrency: usize,
+    pub jobs: Vec<ServerJobProgress>,
     pub cancel: Arc<AtomicBool>,
     pub receiver: mpsc::Receiver<ExecutionEvent>,
+}
+
+impl ActiveExecution {
+    pub fn done_servers(&self) -> usize {
+        self.jobs.iter().filter(|j| j.state.is_done()).count()
+    }
+
+    pub fn total_servers(&self) -> usize {
+        self.jobs.len()
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -239,6 +301,7 @@ impl ServerDraft {
 #[derive(Debug, Clone)]
 pub struct CommandDraft {
     pub editing_id: Option<String>,
+    pub server_id: Option<String>,
     pub name: String,
     pub description: String,
     pub command_text: String,
@@ -253,6 +316,7 @@ impl CommandDraft {
     pub fn create() -> Self {
         Self {
             editing_id: None,
+            server_id: None,
             name: String::new(),
             description: String::new(),
             command_text: String::new(),
@@ -267,6 +331,7 @@ impl CommandDraft {
     pub fn from_command(command: &Command) -> Self {
         Self {
             editing_id: Some(command.id.clone()),
+            server_id: command.server_id.clone(),
             name: command.name.clone(),
             description: command.description.clone(),
             command_text: command.command_text.clone(),
@@ -282,8 +347,9 @@ impl CommandDraft {
 #[derive(Debug, Clone)]
 pub enum ConfirmationKind {
     Run {
-        server_id: String,
+        server_ids: Vec<String>,
         command_ids: Vec<String>,
+        ad_hoc_command: Option<(String, u64)>,
     },
     DeleteServer {
         server_id: String,
@@ -311,9 +377,12 @@ pub struct TaxonomyDeleteDraft {
 }
 
 pub struct AppState {
+    pub tab: AppTab,
     pub status: AppStatus,
     pub active_execution: Option<ActiveExecution>,
+    pub last_batch_jobs: Vec<ServerJobProgress>,
     pub servers: Vec<Server>,
+    pub server_search: String,
     pub commands: Vec<Command>,
     pub categories: Vec<Category>,
     pub tags: Vec<Tag>,
@@ -326,7 +395,14 @@ pub struct AppState {
     pub taxonomy_new_tag: String,
     pub taxonomy_delete: Option<TaxonomyDeleteDraft>,
     pub filters: CommandFilters,
+    pub quick_command: String,
+    pub quick_timeout: String,
+    /// `0` means run all selected servers concurrently without limit.
+    pub max_concurrency: usize,
     pub console_lines: Vec<ConsoleLine>,
+    pub console_server_filter: Option<String>,
+    pub console_errors_only: bool,
+    pub console_expanded: bool,
     pub auto_scroll: bool,
     pub last_execution_id: Option<String>,
     pub history_open: bool,
@@ -338,15 +414,20 @@ pub struct AppState {
     pub vault: VaultState,
     pub vault_draft: VaultDraft,
     pub test_receiver: Option<mpsc::Receiver<TestConnectionOutcome>>,
+    pub test_pending: usize,
     pub host_key_prompt: Option<HostKeyPrompt>,
+    pub host_key_queue: Vec<HostKeyPrompt>,
 }
 
 impl AppState {
     pub fn empty() -> Self {
         Self {
+            tab: AppTab::Run,
             status: AppStatus::Ready,
             active_execution: None,
+            last_batch_jobs: Vec::new(),
             servers: Vec::new(),
+            server_search: String::new(),
             commands: Vec::new(),
             categories: Vec::new(),
             tags: Vec::new(),
@@ -359,7 +440,13 @@ impl AppState {
             taxonomy_new_tag: String::new(),
             taxonomy_delete: None,
             filters: CommandFilters::default(),
+            quick_command: String::new(),
+            quick_timeout: "60".to_string(),
+            max_concurrency: 5,
             console_lines: Vec::new(),
+            console_server_filter: None,
+            console_errors_only: false,
+            console_expanded: false,
             auto_scroll: true,
             last_execution_id: None,
             history_open: false,
@@ -371,7 +458,9 @@ impl AppState {
             vault: VaultState::Locked,
             vault_draft: VaultDraft::default(),
             test_receiver: None,
+            test_pending: 0,
             host_key_prompt: None,
+            host_key_queue: Vec::new(),
         }
     }
 
@@ -398,7 +487,9 @@ impl AppState {
         self.command_draft = None;
         self.confirmation = None;
         self.test_receiver = None;
+        self.test_pending = 0;
         self.host_key_prompt = None;
+        self.host_key_queue.clear();
         if matches!(self.status, AppStatus::Connecting | AppStatus::Authenticating) {
             self.status = AppStatus::Ready;
         }
@@ -462,67 +553,67 @@ impl AppState {
 
         self.commands = vec![
             Command::new(
-                s1.clone(),
+                None,
+                "Check Disk Usage".into(),
+                "Pemeriksaan ruang disk (semua server)".into(),
+                "df -h".into(),
+                30,
+                0,
+                true,
+                Some(cat_ids.2.clone()),
+                vec![tag_ids.3.clone()],
+            ),
+            Command::new(
+                None,
+                "Check Uptime".into(),
+                "Pemeriksaan uptime & load server".into(),
+                "uptime".into(),
+                30,
+                1,
+                true,
+                Some(cat_ids.2.clone()),
+                vec![tag_ids.3.clone()],
+            ),
+            Command::new(
+                Some(s1.clone()),
                 "Restart Zabbix Agent".into(),
                 "Restart agent monitoring".into(),
                 "sudo systemctl restart zabbix-agent".into(),
                 60,
-                0,
+                2,
                 true,
                 Some(cat_ids.0.clone()),
                 vec![tag_ids.0.clone(), tag_ids.2.clone()],
             ),
             Command::new(
-                s1.clone(),
+                Some(s1.clone()),
                 "Check Zabbix Agent".into(),
                 "Verifikasi status service".into(),
                 "systemctl is-active zabbix-agent".into(),
                 30,
-                1,
+                3,
                 true,
                 Some(cat_ids.1.clone()),
                 vec![tag_ids.1.clone(), tag_ids.2.clone()],
             ),
             Command::new(
-                s1.clone(),
-                "Check Disk Usage".into(),
-                "Pemeriksaan ruang disk".into(),
-                "df -h".into(),
-                30,
-                2,
-                true,
-                Some(cat_ids.2.clone()),
-                vec![tag_ids.3.clone()],
-            ),
-            Command::new(
-                s1.clone(),
+                Some(s1),
                 "Maintenance Snapshot".into(),
                 "Command nonaktif contoh".into(),
-                "uptime".into(),
+                "uname -a".into(),
                 30,
-                3,
+                4,
                 false,
                 None,
                 Vec::new(),
             ),
             Command::new(
-                s2.clone(),
-                "Check Uptime".into(),
-                "Pemeriksaan uptime server".into(),
-                "uptime".into(),
-                30,
-                0,
-                true,
-                Some(cat_ids.2.clone()),
-                vec![tag_ids.3.clone()],
-            ),
-            Command::new(
-                s2,
+                Some(s2),
                 "Check PostgreSQL".into(),
                 "Verifikasi status database".into(),
                 "systemctl is-active postgresql".into(),
                 30,
-                1,
+                5,
                 true,
                 Some(cat_ids.1.clone()),
                 vec![tag_ids.1.clone()],
@@ -534,8 +625,25 @@ impl AppState {
         self.console_lines.push(ConsoleLine::new(level, text));
     }
 
+    pub fn log_for_server(
+        &mut self,
+        level: LogLevel,
+        server_id: String,
+        server_name: String,
+        text: impl Into<String>,
+    ) {
+        self.console_lines
+            .push(ConsoleLine::for_server(level, server_id, server_name, text));
+    }
+
+    #[allow(dead_code)]
     pub fn push_separator(&mut self) {
         self.console_lines.push(ConsoleLine::plain(separator()));
+    }
+
+    pub fn push_separator_for_server(&mut self, server_id: String, server_name: String) {
+        self.console_lines
+            .push(ConsoleLine::plain_for_server(server_id, server_name, separator()));
     }
 
     pub fn selected_server(&self) -> Option<&Server> {
@@ -544,20 +652,55 @@ impl AppState {
             .and_then(|id| self.servers.iter().find(|s| s.id == id))
     }
 
+    pub fn visible_servers(&self) -> Vec<&Server> {
+        let query = self.server_search.trim().to_lowercase();
+        self.servers
+            .iter()
+            .filter(|s| {
+                query.is_empty()
+                    || s.name.to_lowercase().contains(&query)
+                    || s.host.to_lowercase().contains(&query)
+                    || s.username.to_lowercase().contains(&query)
+            })
+            .collect()
+    }
+
+    pub fn selected_servers(&self) -> Vec<&Server> {
+        self.servers.iter().filter(|s| s.selected && s.enabled).collect()
+    }
+
     #[allow(dead_code)]
     pub fn selected_server_mut(&mut self) -> Option<&mut Server> {
         let id = self.selected_server_id.clone()?;
         self.servers.iter_mut().find(|s| s.id == id)
     }
 
+    pub fn server_name(&self, id: &str) -> Option<&str> {
+        self.servers.iter().find(|s| s.id == id).map(|s| s.name.as_str())
+    }
+
     pub fn server_commands(&self) -> Vec<&Command> {
-        let Some(server_id) = &self.selected_server_id else {
-            return Vec::new();
-        };
+        let checked_ids: Vec<&str> = self
+            .servers
+            .iter()
+            .filter(|s| s.selected)
+            .map(|s| s.id.as_str())
+            .collect();
         let mut items: Vec<&Command> = self
             .commands
             .iter()
-            .filter(|c| c.server_id == *server_id)
+            .filter(|c| match c.server_id.as_deref() {
+                None => true,
+                Some(id) => {
+                    if !checked_ids.is_empty() {
+                        checked_ids.contains(&id)
+                    } else if let Some(active) = self.selected_server_id.as_deref() {
+                        id == active
+                    } else {
+                        true
+                    }
+                }
+            })
             .collect();
         items.sort_by_key(|c| (c.sort_order, c.name.clone()));
         items
@@ -580,6 +723,26 @@ impl AppState {
         self.server_commands()
             .into_iter()
             .filter(|c| c.selected && c.enabled)
+            .collect()
+    }
+
+    pub fn filtered_console_lines(&self) -> Vec<&ConsoleLine> {
+        self.console_lines
+            .iter()
+            .filter(|line| {
+                if let Some(target_id) = self.console_server_filter.as_deref()
+                    && line.server_id.as_deref() != Some(target_id)
+                {
+                    return false;
+                }
+                if self.console_errors_only {
+                    return matches!(
+                        line.level,
+                        LogLevel::Error | LogLevel::Stderr | LogLevel::Warning | LogLevel::Command
+                    );
+                }
+                true
+            })
             .collect()
     }
 
@@ -606,11 +769,19 @@ impl AppState {
     }
 
     pub fn console_as_text(&self) -> String {
-        self.console_lines
-            .iter()
+        self.filtered_console_lines()
+            .into_iter()
             .map(|line| {
                 if line.timestamp.is_empty() {
                     line.text.clone()
+                } else if let Some(srv) = line.server_name.as_deref() {
+                    format!(
+                        "[{}] [{}] [{}] {}",
+                        line.timestamp,
+                        srv,
+                        line.level.label(),
+                        line.text
+                    )
                 } else {
                     format!("[{}] [{}] {}", line.timestamp, line.level.label(), line.text)
                 }
@@ -651,7 +822,7 @@ mod tests {
         assert_eq!(state.visible_commands().len(), 1);
         assert_eq!(state.selected_commands().len(), 1);
         state.filters.clear();
-        assert_eq!(state.visible_commands().len(), 4);
+        assert_eq!(state.visible_commands().len(), 5);
         assert_eq!(state.selected_commands().len(), 1);
     }
 
@@ -661,7 +832,7 @@ mod tests {
         for cmd in &mut state.commands {
             cmd.selected = true;
         }
-        assert_eq!(state.selected_commands().len(), 3);
+        assert_eq!(state.selected_commands().len(), 4);
         assert!(state.selected_commands().iter().all(|c| c.enabled));
     }
 }

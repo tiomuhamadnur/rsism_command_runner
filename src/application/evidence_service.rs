@@ -123,9 +123,14 @@ mod tests {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         conn.execute_batch(include_str!("../../migrations/0001_initial.sql"))
             .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0002_credential_store.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0003_multi_server.sql"))
+            .unwrap();
         let id = Uuid::new_v4().to_string();
         let record = ExecutionRecord {
             id: id.clone(),
+            batch_id: None,
             server_id: None,
             server_name_snapshot: "RHEL-01".into(),
             host_snapshot: "10.10.10.101".into(),

@@ -9,131 +9,229 @@ pub fn request_test_connection(state: &mut AppState) {
     if state.is_busy() || state.host_key_prompt.is_some() {
         return;
     }
-    let Some(server) = state.selected_server() else {
+    let targets: Vec<crate::domain::server::Server> = {
+        let checked = state.selected_servers();
+        if !checked.is_empty() {
+            checked.into_iter().cloned().collect()
+        } else if let Some(active) = state.selected_server() {
+            vec![active.clone()]
+        } else {
+            Vec::new()
+        }
+    };
+    if targets.is_empty() {
         state.log(LogLevel::Warning, "Pilih server terlebih dahulu.");
         return;
-    };
-    if !server.enabled {
-        state.log(LogLevel::Warning, format!("Server {} sedang dinonaktifkan.", server.name));
+    }
+    let ids: Vec<String> = targets.iter().map(|s| s.id.clone()).collect();
+    request_test_servers(state, &ids);
+}
+
+pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
+    if state.is_busy() || state.host_key_prompt.is_some() {
         return;
     }
-    if let Err(err) = client::validate_connection_input(&server.host, server.port, &server.username) {
-        state.log(LogLevel::Error, err.user_message());
+    if state.db.is_none() {
+        state.log(LogLevel::Error, "Database tidak tersedia.");
         return;
     }
 
-    let password = match state.decrypt_server_password(&server.id) {
-        Ok(Some(password)) => password,
-        Ok(None) => {
+    let mut ready_jobs = Vec::new();
+    for id in server_ids {
+        let Some(server) = state.servers.iter().find(|s| s.id == *id).cloned() else {
+            continue;
+        };
+        if !server.enabled {
             state.log(
-                LogLevel::Error,
-                format!(
-                    "Password SSH belum disimpan untuk {} (simpan password di Edit Server).",
-                    server.name
-                ),
+                LogLevel::Warning,
+                format!("Server {} sedang dinonaktifkan.", server.name),
             );
-            return;
+            continue;
         }
-        Err(err) => {
-            state.log(LogLevel::Error, err.user_message());
-            return;
-        }
-    };
-
-    let conn = state.db.as_ref().expect("database tersedia saat vault terbuka");
-    let stored = match host_key::get(conn, &server.host, server.port) {
-        Ok(info) => info,
-        Err(err) => {
-            state.log(LogLevel::Error, err.user_message());
-            return;
-        }
-    };
-
-    let server_id = server.id.clone();
-    let host = server.host.clone();
-    let port = server.port;
-    let username = server.username.clone();
-    let address = server.address();
-
-    state.status = AppStatus::Connecting;
-    let (tx, rx) = mpsc::channel();
-    state.test_receiver = Some(rx);
-    state.log(LogLevel::Info, format!("Test Connection ke {username}@{address} ..."));
-
-    thread::spawn(move || {
-        let runtime = match tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
+        if let Err(err) =
+            client::validate_connection_input(&server.host, server.port, &server.username)
         {
-            Ok(rt) => rt,
+            state.log_for_server(
+                LogLevel::Error,
+                server.id.clone(),
+                server.name.clone(),
+                err.user_message(),
+            );
+            continue;
+        }
+        let password = match state.decrypt_server_password(&server.id) {
+            Ok(Some(password)) => password,
+            Ok(None) => {
+                state.log_for_server(
+                    LogLevel::Error,
+                    server.id.clone(),
+                    server.name.clone(),
+                    format!(
+                        "Password SSH belum disimpan untuk {} (simpan password di Edit Server).",
+                        server.name
+                    ),
+                );
+                continue;
+            }
             Err(err) => {
-                let _ = tx.send(TestConnectionOutcome::Failed {
-                    server_id,
-                    message: format!("Gagal menyiapkan runtime SSH: {err}"),
-                });
-                return;
+                state.log_for_server(
+                    LogLevel::Error,
+                    server.id.clone(),
+                    server.name.clone(),
+                    err.user_message(),
+                );
+                continue;
             }
         };
+        let stored_res = host_key::get(
+            state.db.as_ref().expect("database tersedia"),
+            &server.host,
+            server.port,
+        );
+        let stored = match stored_res {
+            Ok(info) => info,
+            Err(err) => {
+                state.log_for_server(
+                    LogLevel::Error,
+                    server.id.clone(),
+                    server.name.clone(),
+                    err.user_message(),
+                );
+                continue;
+            }
+        };
+        ready_jobs.push((
+            server.id.clone(),
+            server.name.clone(),
+            server.host.clone(),
+            server.port,
+            server.username.clone(),
+            server.address(),
+            password,
+            stored,
+        ));
+    }
 
-        let outcome = runtime.block_on(async move {
-            match stored {
-                None => match client::read_host_key(&host, port, None).await {
-                    Ok(inspection) => TestConnectionOutcome::HostKeyFirstSeen {
+    if ready_jobs.is_empty() {
+        return;
+    }
+
+    state.status = AppStatus::Connecting;
+    state.test_pending = ready_jobs.len();
+    let (tx, rx) = mpsc::channel();
+    state.test_receiver = Some(rx);
+
+    for (server_id, server_name, host, port, username, address, password, stored) in ready_jobs {
+        let tx = tx.clone();
+        state.log_for_server(
+            LogLevel::Info,
+            server_id.clone(),
+            server_name,
+            format!("Test Connection ke {username}@{address} ..."),
+        );
+        thread::spawn(move || {
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(err) => {
+                    let _ = tx.send(TestConnectionOutcome::Failed {
                         server_id,
-                        info: inspection.info,
-                    },
-                    Err(err) => TestConnectionOutcome::Failed {
-                        server_id,
-                        message: err.user_message(),
-                    },
-                },
-                Some(expected) => {
-                    match client::test_connection(
-                        &host,
-                        port,
-                        &username,
-                        &password,
-                        &expected.fingerprint,
-                    )
-                    .await
-                    {
-                        Ok(info) => TestConnectionOutcome::Success {
+                        message: format!("Gagal menyiapkan runtime SSH: {err}"),
+                    });
+                    return;
+                }
+            };
+
+            let outcome = runtime.block_on(async move {
+                match stored {
+                    None => match client::read_host_key(&host, port, None).await {
+                        Ok(inspection) => TestConnectionOutcome::HostKeyFirstSeen {
                             server_id,
-                            fingerprint: info.fingerprint,
+                            info: inspection.info,
                         },
-                        Err(err) => {
-                            let message = err.user_message();
-                            if message.starts_with("Host key berubah")
-                                && let Ok(inspection) =
-                                    client::read_host_key(&host, port, Some(&expected.fingerprint))
-                                        .await
-                                && inspection.mismatch.is_some()
-                            {
-                                return TestConnectionOutcome::HostKeyMismatch {
-                                    server_id,
-                                    expected: expected.fingerprint,
-                                    info: inspection.info,
-                                };
+                        Err(err) => TestConnectionOutcome::Failed {
+                            server_id,
+                            message: err.user_message(),
+                        },
+                    },
+                    Some(expected) => {
+                        match client::test_connection(
+                            &host,
+                            port,
+                            &username,
+                            &password,
+                            &expected.fingerprint,
+                        )
+                        .await
+                        {
+                            Ok(info) => TestConnectionOutcome::Success {
+                                server_id,
+                                fingerprint: info.fingerprint,
+                            },
+                            Err(err) => {
+                                let message = err.user_message();
+                                if message.starts_with("Host key berubah")
+                                    && let Ok(inspection) = client::read_host_key(
+                                        &host,
+                                        port,
+                                        Some(&expected.fingerprint),
+                                    )
+                                    .await
+                                    && inspection.mismatch.is_some()
+                                {
+                                    return TestConnectionOutcome::HostKeyMismatch {
+                                        server_id,
+                                        expected: expected.fingerprint,
+                                        info: inspection.info,
+                                    };
+                                }
+                                TestConnectionOutcome::Failed { server_id, message }
                             }
-                            TestConnectionOutcome::Failed { server_id, message }
                         }
                     }
                 }
-            }
+            });
+            let _ = tx.send(outcome);
         });
-        let _ = tx.send(outcome);
-    });
+    }
 }
 
 pub fn drain_results(state: &mut AppState) {
     let Some(rx) = state.test_receiver.take() else {
         return;
     };
-    let Ok(outcome) = rx.try_recv() else {
+    let mut disconnected = false;
+    loop {
+        match rx.try_recv() {
+            Ok(outcome) => {
+                state.test_pending = state.test_pending.saturating_sub(1);
+                apply_outcome(state, outcome);
+            }
+            Err(mpsc::TryRecvError::Empty) => break,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                disconnected = true;
+                break;
+            }
+        }
+    }
+    if disconnected || state.test_pending == 0 {
+        state.test_pending = 0;
+        if matches!(state.status, AppStatus::Connecting | AppStatus::Authenticating) {
+            state.status = AppStatus::Ready;
+        }
+    } else {
         state.test_receiver = Some(rx);
-        return;
-    };
-    apply_outcome(state, outcome);
+    }
+}
+
+fn queue_host_key_prompt(state: &mut AppState, prompt: HostKeyPrompt) {
+    if state.host_key_prompt.is_none() {
+        state.host_key_prompt = Some(prompt);
+    } else {
+        state.host_key_queue.push(prompt);
+    }
 }
 
 fn apply_outcome(state: &mut AppState, outcome: TestConnectionOutcome) {
@@ -142,7 +240,6 @@ fn apply_outcome(state: &mut AppState, outcome: TestConnectionOutcome) {
             server_id,
             fingerprint,
         } => {
-            state.status = AppStatus::Ready;
             let label = state
                 .servers
                 .iter_mut()
@@ -150,66 +247,75 @@ fn apply_outcome(state: &mut AppState, outcome: TestConnectionOutcome) {
                 .map(|server| {
                     server.connection_status = ConnectionStatus::Online;
                     (
+                        server.name.clone(),
                         server.username.clone(),
                         server.address(),
                         server.host.clone(),
                         server.port,
                     )
                 });
-            let Some((username, address, host, port)) = label else {
+            let Some((server_name, username, address, host, port)) = label else {
                 state.log(LogLevel::Warning, "Server tujuan tidak lagi tersedia.");
                 return;
             };
             if let Some(conn) = state.db.as_ref() {
                 let _ = host_key::mark_verified(conn, &host, port);
             }
-            state.log(
+            state.log_for_server(
                 LogLevel::Success,
+                server_id,
+                server_name,
                 format!("Test Connection berhasil: {username}@{address} (host key {fingerprint})."),
             );
         }
         TestConnectionOutcome::Failed { server_id, message } => {
-            state.status = AppStatus::Ready;
             let offline = message.contains("tidak dapat dijangkau") || message.contains("timeout");
-            if let Some(server) = state.servers.iter_mut().find(|s| s.id == server_id) {
-                server.connection_status = if offline {
-                    ConnectionStatus::Offline
-                } else {
-                    ConnectionStatus::Error
-                };
-            }
-            state.log(LogLevel::Error, message);
+            let server_name = state
+                .servers
+                .iter_mut()
+                .find(|s| s.id == server_id)
+                .map(|server| {
+                    server.connection_status = if offline {
+                        ConnectionStatus::Offline
+                    } else {
+                        ConnectionStatus::Error
+                    };
+                    server.name.clone()
+                })
+                .unwrap_or_else(|| "Server".to_string());
+            state.log_for_server(LogLevel::Error, server_id, server_name, message);
         }
         TestConnectionOutcome::HostKeyFirstSeen { server_id, info } => {
-            state.status = AppStatus::Ready;
             let Some(server) = state.servers.iter().find(|s| s.id == server_id) else {
                 state.log(LogLevel::Warning, "Server tujuan tidak lagi tersedia.");
                 return;
             };
             let fingerprint = info.fingerprint.clone();
-            state.host_key_prompt = Some(HostKeyPrompt {
-                server_id,
-                server_label: server.name.clone(),
+            let address = server.address();
+            let server_name = server.name.clone();
+            let prompt = HostKeyPrompt {
+                server_id: server_id.clone(),
+                server_label: server_name.clone(),
                 host: server.host.clone(),
                 port: server.port,
                 info,
                 expected_fingerprint: None,
-            });
-            state.log(
+            };
+            state.log_for_server(
                 LogLevel::Warning,
+                server_id,
+                server_name,
                 format!(
-                    "Host key belum diverifikasi untuk {}: {}. Autentikasi belum dijalankan.",
-                    server.address(),
-                    fingerprint
+                    "Host key belum diverifikasi untuk {address}: {fingerprint}. Autentikasi belum dijalankan."
                 ),
             );
+            queue_host_key_prompt(state, prompt);
         }
         TestConnectionOutcome::HostKeyMismatch {
             server_id,
             expected,
             info,
         } => {
-            state.status = AppStatus::Ready;
             let prompt = state
                 .servers
                 .iter_mut()
@@ -229,14 +335,16 @@ fn apply_outcome(state: &mut AppState, outcome: TestConnectionOutcome) {
                 state.log(LogLevel::Warning, "Server tujuan tidak lagi tersedia.");
                 return;
             };
-            state.log(
+            state.log_for_server(
                 LogLevel::Error,
+                prompt.server_id.clone(),
+                prompt.server_label.clone(),
                 format!(
                     "Host key berubah untuk {}:{}! Diharapkan {}, diterima {}. Koneksi ditolak.",
                     prompt.host, prompt.port, expected, prompt.info.fingerprint
                 ),
             );
-            state.host_key_prompt = Some(prompt);
+            queue_host_key_prompt(state, prompt);
         }
     }
 }
@@ -255,48 +363,60 @@ pub fn accept_host_key(state: &mut AppState) {
         return;
     }
     match &prompt.expected_fingerprint {
-        Some(expected) => state.log(
+        Some(expected) => state.log_for_server(
             LogLevel::Warning,
+            prompt.server_id.clone(),
+            prompt.server_label.clone(),
             format!(
                 "Host key {} diganti secara manual setelah konfirmasi: {} -> {}.",
-                address,
-                expected,
-                prompt.info.fingerprint
+                address, expected, prompt.info.fingerprint
             ),
         ),
-        None => state.log(
+        None => state.log_for_server(
             LogLevel::Success,
+            prompt.server_id.clone(),
+            prompt.server_label.clone(),
             format!(
                 "Host key tersimpan untuk {}: {} ({}).",
                 address, prompt.info.fingerprint, prompt.info.algorithm
             ),
         ),
     }
-    request_test_connection(state);
+    if let Some(next) = (!state.host_key_queue.is_empty()).then(|| state.host_key_queue.remove(0)) {
+        state.host_key_prompt = Some(next);
+    } else if !state.is_busy() {
+        request_test_servers(state, &[prompt.server_id]);
+    }
 }
 
 pub fn reject_host_key(state: &mut AppState) {
     let Some(prompt) = state.host_key_prompt.take() else {
         return;
     };
-    state.status = AppStatus::Ready;
     if let Some(server) = state.servers.iter_mut().find(|s| s.id == prompt.server_id) {
         server.connection_status = ConnectionStatus::Error;
     }
-    state.log(
+    state.log_for_server(
         LogLevel::Warning,
+        prompt.server_id,
+        prompt.server_label,
         format!(
             "Verifikasi host key untuk {}:{} ditolak; koneksi dibatalkan.",
             prompt.host, prompt.port
         ),
     );
+    if let Some(next) = (!state.host_key_queue.is_empty()).then(|| state.host_key_queue.remove(0)) {
+        state.host_key_prompt = Some(next);
+    } else if state.test_pending == 0 {
+        state.status = AppStatus::Ready;
+    }
 }
 
 pub fn can_test_connection(state: &AppState) -> bool {
     !state.is_busy()
         && state.host_key_prompt.is_none()
         && state.vault.is_unlocked()
-        && state.selected_server().is_some()
+        && (!state.selected_servers().is_empty() || state.selected_server().is_some())
 }
 
 pub fn stored_fingerprint(state: &AppState, host: &str, port: u16) -> Option<String> {

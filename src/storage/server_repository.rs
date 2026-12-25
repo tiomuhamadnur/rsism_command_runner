@@ -17,6 +17,7 @@ pub fn list(conn: &Connection) -> AppResult<Vec<Server>> {
             username: row.get(4)?,
             password: String::new(),
             enabled: enabled != 0,
+            selected: false,
             connection_status: ConnectionStatus::Unknown,
         })
     })?;

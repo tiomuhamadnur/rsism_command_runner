@@ -14,6 +14,7 @@ mod tests {
     fn sample_record(id: &str) -> ExecutionRecord {
         ExecutionRecord {
             id: id.into(),
+            batch_id: None,
             server_id: None,
             server_name_snapshot: "RHEL / Lab 01".into(),
             host_snapshot: "10.10.10.101".into(),
@@ -103,10 +104,7 @@ mod tests {
             let conn = Connection::open(&db_path).unwrap();
             conn.execute_batch("PRAGMA foreign_keys = ON;")
                 .unwrap();
-            conn.execute_batch(include_str!("../migrations/0001_initial.sql"))
-                .unwrap();
-            conn.execute_batch(include_str!("../migrations/0002_credential_store.sql"))
-                .unwrap();
+            storage::migrations::run(&conn, false).unwrap();
             execution_repository::save_execution(&conn, &sample_record("exec-backup"), &[])
                 .unwrap();
         }
@@ -137,7 +135,7 @@ mod tests {
 
         state.filters.clear();
         command_service::select_visible(&mut state, true, true);
-        assert_eq!(state.selected_commands().len(), 3);
+        assert_eq!(state.selected_commands().len(), 4);
         assert!(state.selected_commands().iter().all(|c| c.enabled));
         command_service::select_visible(&mut state, false, true);
         assert_eq!(state.selected_commands().len(), 0);
@@ -187,7 +185,7 @@ mod tests {
                 let server_id = state.selected_server_id.clone().unwrap();
                 for cmd_index in 0..(1 + index % 3) {
                     state.commands.push(Command::new(
-                        server_id.clone(),
+                        Some(server_id.clone()),
                         format!("Check {index:02}-{cmd_index}"),
                         String::new(),
                         format!("echo server-{index:02}-cmd-{cmd_index}"),
@@ -221,7 +219,11 @@ mod tests {
             );
             assert!(state.servers.iter().all(|s| s.password.is_empty()));
             for (index, server_id) in server_ids.iter().enumerate() {
-                let cmds: Vec<&Command> = state.commands.iter().filter(|c| c.server_id == *server_id).collect();
+                let cmds: Vec<&Command> = state
+                    .commands
+                    .iter()
+                    .filter(|c| c.server_id.as_deref() == Some(server_id.as_str()))
+                    .collect();
                 assert_eq!(cmds.len(), 1 + index % 3);
                 assert!(cmds.iter().all(|c| c.command_text.contains(&format!("server-{index:02}"))));
             }
@@ -234,7 +236,7 @@ mod tests {
             let state = storage::load_state(conn).unwrap();
             assert_eq!(state.servers.len(), 13);
             assert!(!state.servers.iter().any(|s| s.id == deleted));
-            assert!(!state.commands.iter().any(|c| c.server_id == deleted));
+            assert!(!state.commands.iter().any(|c| c.server_id.as_deref() == Some(deleted.as_str())));
             assert_eq!(state.commands.len(), (0..14).filter(|&i| i != 6).map(|i| 1 + i % 3).sum());
             let integrity: String = state.db.as_ref().unwrap()
                 .query_row("PRAGMA integrity_check;", [], |r| r.get(0))

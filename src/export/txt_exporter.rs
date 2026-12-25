@@ -149,6 +149,7 @@ mod tests {
     fn sample_record(status: &str) -> ExecutionRecord {
         ExecutionRecord {
             id: "exec-123".into(),
+            batch_id: None,
             server_id: Some("server-1".into()),
             server_name_snapshot: "RHEL-01".into(),
             host_snapshot: "10.10.10.101".into(),

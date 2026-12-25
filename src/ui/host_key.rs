@@ -1,7 +1,7 @@
 use crate::application::connection_service;
 use crate::state::AppState;
-use crate::ui::{P, card_frame, danger_button, primary_button, secondary_button};
-use egui::{Color32, RichText};
+use crate::ui::{P, danger_button, h_rule, modal_frame, primary_button, secondary_button};
+use egui::{Color32, Layout, RichText};
 
 pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let Some(prompt) = state.host_key_prompt.clone() else {
@@ -15,18 +15,14 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     };
 
     egui::Modal::new(egui::Id::unique("host_key_modal"))
-        .frame(
-            card_frame()
-                .inner_margin(20.0)
-                .fill(Color32::WHITE)
-                .corner_radius(egui::CornerRadius::same(12)),
-        )
-        .backdrop_color(Color32::from_black_alpha(70))
+        .frame(modal_frame())
+        .backdrop_color(Color32::from_black_alpha(80))
         .show(ctx, |ui| {
             ui.set_max_width(540.0);
-            ui.heading(title);
-            ui.separator();
+            ui.heading(RichText::new(title).size(16.0).color(P.text));
             ui.add_space(4.0);
+            h_rule(ui);
+            ui.add_space(8.0);
             ui.label(RichText::new(format!(
                 "Server: {} ({}:{})",
                 prompt.server_label, prompt.host, prompt.port
@@ -70,26 +66,28 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                 .color(P.text_muted),
             );
 
-            ui.add_space(12.0);
-            ui.separator();
+            ui.add_space(10.0);
+            h_rule(ui);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if ui.add(secondary_button("Tolak")).clicked() {
                     connection_service::reject_host_key(state);
                 }
-                ui.add_space((ui.available_width() - 220.0).max(0.0));
-                let label = if mismatch {
-                    "Ganti & Uji Ulang"
-                } else {
-                    "Terima & Uji Koneksi"
-                };
-                let button = if mismatch {
-                    danger_button(label)
-                } else {
-                    primary_button(label)
-                };
-                if ui.add(button).clicked() {
-                    connection_service::accept_host_key(state);
-                }
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    let label = if mismatch {
+                        "Ganti & Uji Ulang"
+                    } else {
+                        "Terima & Uji Koneksi"
+                    };
+                    let button = if mismatch {
+                        danger_button(label)
+                    } else {
+                        primary_button(label)
+                    };
+                    if ui.add(button).clicked() {
+                        connection_service::accept_host_key(state);
+                    }
+                });
             });
         });
 }

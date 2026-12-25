@@ -1,7 +1,7 @@
 use crate::application::vault_service;
 use crate::state::{AppState, VaultState};
-use crate::ui::{P, card_frame, primary_button};
-use egui::{Color32, CornerRadius, RichText};
+use crate::ui::{P, h_rule, modal_frame, primary_button};
+use egui::{Color32, Layout, RichText};
 
 pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let focus_id = egui::Id::unique("vault_master_focused");
@@ -12,17 +12,13 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     if let VaultState::Error(message) = &state.vault {
         let message = message.clone();
         egui::Modal::new(egui::Id::unique("vault_error_modal"))
-            .frame(
-                card_frame()
-                    .inner_margin(22.0)
-                    .fill(Color32::WHITE)
-                    .corner_radius(CornerRadius::same(12)),
-            )
+            .frame(modal_frame())
             .backdrop_color(Color32::from_black_alpha(140))
             .show(ctx, |ui| {
                 ui.set_max_width(440.0);
-                ui.heading("Database Tidak Dapat Dibuka");
-                ui.separator();
+                ui.heading(RichText::new("Database Tidak Dapat Dibuka").size(16.0).color(P.text));
+                ui.add_space(4.0);
+                h_rule(ui);
                 ui.add_space(8.0);
                 ui.label(RichText::new(message).color(P.danger));
                 ui.label(
@@ -38,21 +34,21 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let mut submit = false;
 
     egui::Modal::new(egui::Id::unique("vault_modal"))
-        .frame(
-            card_frame()
-                .inner_margin(22.0)
-                .fill(Color32::WHITE)
-                .corner_radius(CornerRadius::same(12)),
-        )
+        .frame(modal_frame())
         .backdrop_color(Color32::from_black_alpha(140))
         .show(ctx, |ui| {
             ui.set_max_width(460.0);
-            ui.heading(if is_setup {
-                "Buat Master Password"
-            } else {
-                "Buka Kunci Credential"
-            });
-            ui.separator();
+            ui.heading(
+                RichText::new(if is_setup {
+                    "Buat Master Password"
+                } else {
+                    "Buka Kunci Credential"
+                })
+                .size(16.0)
+                .color(P.text),
+            );
+            ui.add_space(4.0);
+            h_rule(ui);
             ui.add_space(6.0);
             ui.label(
                 RichText::new(if is_setup {
@@ -105,20 +101,22 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                 .size(11.0)
                 .color(P.warning),
             );
-            ui.add_space(12.0);
-            ui.separator();
+            ui.add_space(10.0);
+            h_rule(ui);
+            ui.add_space(8.0);
             ui.horizontal(|ui| {
-                ui.add_space((ui.available_width() - 140.0).max(0.0));
-                if ui
-                    .add(primary_button(if is_setup {
-                        "Buat & Buka Kunci"
-                    } else {
-                        "Buka Kunci"
-                    }))
-                    .clicked()
-                {
-                    submit = true;
-                }
+                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add(primary_button(if is_setup {
+                            "Buat & Buka Kunci"
+                        } else {
+                            "Buka Kunci"
+                        }))
+                        .clicked()
+                    {
+                        submit = true;
+                    }
+                });
             });
 
             let pressed_enter = ui.input(|i| i.key_pressed(egui::Key::Enter));

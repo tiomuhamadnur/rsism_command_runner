@@ -1,39 +1,35 @@
-use crate::application::{execution_service, evidence_service, server_service};
+use crate::application::{evidence_service, execution_service, server_service};
 use crate::state::{AppState, ConfirmationKind};
-use crate::ui::{P, card_frame, danger_button, primary_button, secondary_button};
-use egui::{Color32, CornerRadius, RichText};
+use crate::ui::{P, badge, danger_button, h_rule, modal_frame, primary_button, secondary_button, table_frame};
+use egui::{Color32, Frame, Layout, RichText};
 
 pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let Some(confirmation) = state.confirmation.clone() else {
         return;
     };
     egui::Modal::new(egui::Id::unique("confirmation_modal"))
-        .frame(
-            card_frame()
-                .inner_margin(20.0)
-                .fill(Color32::WHITE)
-                .corner_radius(CornerRadius::same(12)),
-        )
-        .backdrop_color(Color32::from_black_alpha(80))
+        .frame(modal_frame())
+        .backdrop_color(Color32::from_black_alpha(85))
         .show(ctx, |ui| {
-            ui.set_max_width(520.0);
+            ui.set_max_width(560.0);
             match &confirmation {
-            ConfirmationKind::Run {
-                server_id,
-                command_ids,
-            } => {
-                show_run_confirmation(ui, state, server_id, command_ids);
-            }
-            ConfirmationKind::DeleteServer { server_id } => {
-                show_delete_server_confirmation(ui, state, server_id);
-            }
-            ConfirmationKind::OverwriteFile {
-                path,
-                content,
-                label,
-            } => {
-                show_overwrite_confirmation(ui, state, path, content, label);
-            }
+                ConfirmationKind::Run {
+                    server_ids,
+                    command_ids,
+                    ad_hoc_command,
+                } => {
+                    show_run_confirmation(ui, state, server_ids, command_ids, ad_hoc_command.as_ref());
+                }
+                ConfirmationKind::DeleteServer { server_id } => {
+                    show_delete_server_confirmation(ui, state, server_id);
+                }
+                ConfirmationKind::OverwriteFile {
+                    path,
+                    content,
+                    label,
+                } => {
+                    show_overwrite_confirmation(ui, state, path, content, label);
+                }
             }
         });
 }
@@ -41,67 +37,147 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
 fn show_run_confirmation(
     ui: &mut egui::Ui,
     state: &mut AppState,
-    server_id: &str,
+    server_ids: &[String],
     command_ids: &[String],
+    ad_hoc_command: Option<&(String, u64)>,
 ) {
-    let Some(server) = state.servers.iter().find(|s| s.id == server_id) else {
+    let servers: Vec<_> = server_ids
+        .iter()
+        .filter_map(|id| state.servers.iter().find(|s| s.id == *id))
+        .collect();
+    if servers.is_empty() {
         state.confirmation = None;
         return;
-    };
-    let names: Vec<String> = state
-        .commands
-        .iter()
-        .filter(|c| command_ids.contains(&c.id))
-        .map(|c| c.name.clone())
-        .collect();
-
-    ui.heading("Confirm Execution");
-    ui.separator();
-    ui.add_space(4.0);
-    egui::Grid::new("confirm_run_grid")
-        .num_columns(2)
-        .spacing([12.0, 8.0])
-        .show(ui, |ui| {
-            ui.label("Server");
-            ui.label(RichText::new(&server.name).strong());
-            ui.end_row();
-            ui.label("Host & Port");
-            ui.label(RichText::new(server.address()).monospace());
-            ui.end_row();
-            ui.label("Username");
-            ui.label(RichText::new(&server.username).monospace());
-            ui.end_row();
-            ui.label("Commands");
-            ui.label(RichText::new(format!("{} command terpilih", names.len())).strong());
-            ui.end_row();
-        });
-    ui.add_space(8.0);
-    ui.label(RichText::new("Command yang akan dijalankan:").strong());
-    for (index, name) in names.iter().enumerate() {
-        ui.label(
-            RichText::new(format!("{}. {}", index + 1, name))
-                .size(12.5)
-                .color(P.text),
-        );
     }
+
+    let cmd_names: Vec<(String, String)> = {
+        let mut out: Vec<(String, String)> = command_ids
+            .iter()
+            .filter_map(|id| state.commands.iter().find(|c| c.id == *id))
+            .map(|c| (c.name.clone(), c.command_text.clone()))
+            .collect();
+        if let Some((text, timeout)) = ad_hoc_command {
+            out.push((format!("Custom ({timeout}s)"), text.clone()));
+        }
+        out
+    };
+
+    let eff = execution_service::effective_concurrency(state.max_concurrency, servers.len());
+
+    ui.heading(
+        RichText::new("Konfirmasi Eksekusi Multi-Server")
+            .size(16.0)
+            .color(P.text),
+    );
+    ui.add_space(4.0);
+    h_rule(ui);
+    ui.add_space(8.0);
+
+    ui.horizontal_wrapped(|ui| {
+        badge(
+            ui,
+            &format!("{} server target", servers.len()),
+            P.accent,
+            P.accent_soft,
+        );
+        badge(
+            ui,
+            &format!("{} command", cmd_names.len()),
+            P.command,
+            P.command_soft,
+        );
+        badge(
+            ui,
+            &format!("Paralel maks: {eff}"),
+            P.info,
+            P.info_soft,
+        );
+    });
+    ui.add_space(8.0);
+
+    ui.label(RichText::new("Server tujuan:").strong().size(12.0));
+    table_frame().show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("confirm_servers_scroll")
+            .max_height(130.0)
+            .show(ui, |ui| {
+                for (i, srv) in servers.iter().enumerate() {
+                    Frame::NONE
+                        .fill(if i % 2 == 1 { P.surface_alt } else { P.surface })
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(&srv.name).strong().size(12.0));
+                                ui.label(
+                                    RichText::new(format!("{}@{}", srv.username, srv.address()))
+                                        .size(11.0)
+                                        .monospace()
+                                        .color(P.text_muted),
+                                );
+                            });
+                        });
+                    if i + 1 < servers.len() {
+                        h_rule(ui);
+                    }
+                }
+            });
+    });
+
+    ui.add_space(8.0);
+    ui.label(RichText::new("Command yang akan dijalankan (berurutan per server):").strong().size(12.0));
+    table_frame().show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("confirm_cmds_scroll")
+            .max_height(130.0)
+            .show(ui, |ui| {
+                for (i, (name, cmd)) in cmd_names.iter().enumerate() {
+                    Frame::NONE
+                        .fill(if i % 2 == 1 { P.surface_alt } else { P.surface })
+                        .inner_margin(egui::Margin::symmetric(8, 4))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(format!("{}. {name}", i + 1)).strong().size(12.0));
+                                ui.label(
+                                    RichText::new(cmd)
+                                        .size(11.0)
+                                        .monospace()
+                                        .color(P.command),
+                                );
+                            });
+                        });
+                    if i + 1 < cmd_names.len() {
+                        h_rule(ui);
+                    }
+                }
+            });
+    });
+
     ui.add_space(8.0);
     ui.label(
-        RichText::new("PERINGATAN: Command akan dijalankan pada server tujuan melalui SSH. Pastikan command aman dan sudah diverifikasi.")
-            .size(11.5)
-            .color(P.warning)
-            .strong(),
+        RichText::new(
+            "PERINGATAN: Command dijalankan langsung via SSH. Di dalam tiap server, antrean berhenti jika terjadi error (stop-on-failure).",
+        )
+        .size(11.0)
+        .color(P.warning)
+        .strong(),
     );
-    ui.add_space(12.0);
-    ui.separator();
+
+    ui.add_space(10.0);
+    h_rule(ui);
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.add(secondary_button("Cancel")).clicked() {
+        if ui.add(secondary_button("Batal")).clicked() {
             state.confirmation = None;
         }
-        ui.add_space((ui.available_width() - 150.0).max(0.0));
-        if ui.add(primary_button("Confirm and Run")).clicked() {
-            state.confirmation = None;
-            execution_service::start_execution(state, server_id, command_ids);
-        }
+        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(primary_button("Konfirmasi & Jalankan")).clicked() {
+                let s_ids = server_ids.to_vec();
+                let c_ids = command_ids.to_vec();
+                let ad_hoc = ad_hoc_command.cloned();
+                state.confirmation = None;
+                execution_service::start_execution(state, &s_ids, &c_ids, ad_hoc);
+            }
+        });
     });
 }
 
@@ -117,26 +193,30 @@ fn show_delete_server_confirmation(
     let command_count = state
         .commands
         .iter()
-        .filter(|c| c.server_id == server_id)
+        .filter(|c| c.server_id.as_deref() == Some(server_id))
         .count();
 
-    ui.heading("Delete Server");
-    ui.separator();
+    ui.heading(RichText::new("Hapus Server").size(16.0).color(P.text));
+    ui.add_space(4.0);
+    h_rule(ui);
+    ui.add_space(8.0);
     ui.label(format!(
-        "Hapus server '{}' beserta {} command terkait? Riwayat eksekusi tidak terpengaruh.",
-        server.name, command_count
+        "Hapus server '{}' beserta {command_count} command khusus server ini? Command global dan riwayat eksekusi tetap tersimpan.",
+        server.name
     ));
     ui.add_space(12.0);
-    ui.separator();
+    h_rule(ui);
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.add(secondary_button("Cancel")).clicked() {
+        if ui.add(secondary_button("Batal")).clicked() {
             state.confirmation = None;
         }
-        ui.add_space((ui.available_width() - 110.0).max(0.0));
-        if ui.add(danger_button("Delete Server")).clicked() {
-            state.confirmation = None;
-            server_service::delete_server(state, server_id);
-        }
+        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(danger_button("Hapus Server")).clicked() {
+                state.confirmation = None;
+                server_service::delete_server(state, server_id);
+            }
+        });
     });
 }
 
@@ -147,29 +227,33 @@ fn show_overwrite_confirmation(
     content: &str,
     label: &str,
 ) {
-    ui.heading("File Sudah Ada");
-    ui.separator();
+    ui.heading(RichText::new("File Sudah Ada").size(16.0).color(P.text));
+    ui.add_space(4.0);
+    h_rule(ui);
+    ui.add_space(8.0);
     ui.label("Timpa file berikut?");
     ui.label(RichText::new(path.display().to_string()).monospace().size(12.0));
     ui.add_space(12.0);
-    ui.separator();
+    h_rule(ui);
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if ui.add(secondary_button("Cancel")).clicked() {
+        if ui.add(secondary_button("Batal")).clicked() {
             state.confirmation = None;
         }
-        ui.add_space((ui.available_width() - 110.0).max(0.0));
-        if ui.add(danger_button("Overwrite")).clicked() {
-            state.confirmation = None;
-            match evidence_service::save_text(path, content) {
-                Ok(()) => state.log(
-                    crate::domain::execution::LogLevel::Success,
-                    format!("{label} disimpan: {}", path.display()),
-                ),
-                Err(err) => state.log(
-                    crate::domain::execution::LogLevel::Error,
-                    format!("Gagal menyimpan file: {err}"),
-                ),
+        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.add(danger_button("Timpa")).clicked() {
+                state.confirmation = None;
+                match evidence_service::save_text(path, content) {
+                    Ok(()) => state.log(
+                        crate::domain::execution::LogLevel::Success,
+                        format!("{label} disimpan: {}", path.display()),
+                    ),
+                    Err(err) => state.log(
+                        crate::domain::execution::LogLevel::Error,
+                        format!("Gagal menyimpan file: {err}"),
+                    ),
+                }
             }
-        }
+        });
     });
 }

@@ -113,8 +113,14 @@ pub fn delete_server(state: &mut AppState, server_id: &str) {
         return;
     };
     let removed = state.servers.remove(pos);
-    let removed_commands = state.commands.iter().filter(|c| c.server_id == server_id).count();
-    state.commands.retain(|c| c.server_id != server_id);
+    let removed_commands = state
+        .commands
+        .iter()
+        .filter(|c| c.server_id.as_deref() == Some(server_id))
+        .count();
+    state
+        .commands
+        .retain(|c| c.server_id.as_deref() != Some(server_id));
     if state.selected_server_id.as_deref() == Some(server_id) {
         state.selected_server_id = state.servers.first().map(|s| s.id.clone());
         state.filters.clear();
@@ -135,7 +141,34 @@ pub fn select_server(state: &mut AppState, server_id: String) {
     }
     if state.servers.iter().any(|s| s.id == server_id) {
         state.selected_server_id = Some(server_id);
-        state.filters.clear();
+    }
+}
+
+pub fn toggle_server_checked(state: &mut AppState, server_id: &str, checked: bool) {
+    if state.is_busy() {
+        return;
+    }
+    if let Some(server) = state.servers.iter_mut().find(|s| s.id == server_id)
+        && server.enabled
+    {
+        server.selected = checked;
+        state.selected_server_id = Some(server.id.clone());
+    }
+}
+
+pub fn set_visible_servers_checked(state: &mut AppState, checked: bool) {
+    if state.is_busy() {
+        return;
+    }
+    let visible_ids: Vec<String> = state
+        .visible_servers()
+        .into_iter()
+        .map(|s| s.id.clone())
+        .collect();
+    for server in &mut state.servers {
+        if visible_ids.contains(&server.id) && server.enabled {
+            server.selected = checked;
+        }
     }
 }
 
@@ -171,7 +204,7 @@ mod tests {
         assert!(save_server_draft(&mut state));
         let id = state.selected_server_id.clone().unwrap();
         state.commands.push(crate::domain::command::Command::new(
-            id.clone(),
+            Some(id.clone()),
             "Test".into(),
             String::new(),
             "uptime".into(),

@@ -4,6 +4,7 @@ use rusqlite::{Connection, params};
 #[derive(Debug, Clone)]
 pub struct ExecutionRecord {
     pub id: String,
+    pub batch_id: Option<String>,
     pub server_id: Option<String>,
     pub server_name_snapshot: String,
     pub host_snapshot: String,
@@ -37,11 +38,12 @@ pub struct ExecutionItemRecord {
 pub fn insert_execution(conn: &Connection, record: &ExecutionRecord) -> AppResult<()> {
     conn.execute(
         "INSERT INTO executions (
-            id, server_id, server_name_snapshot, host_snapshot, port_snapshot, username_snapshot,
+            id, batch_id, server_id, server_name_snapshot, host_snapshot, port_snapshot, username_snapshot,
             started_at, finished_at, status, total_commands, success_count, failed_count, skipped_count
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         params![
             record.id,
+            record.batch_id,
             record.server_id,
             record.server_name_snapshot,
             record.host_snapshot,
@@ -99,25 +101,26 @@ pub fn save_execution(
 
 pub fn list_executions(conn: &Connection) -> AppResult<Vec<ExecutionRecord>> {
     let mut stmt = conn.prepare(
-        "SELECT id, server_id, server_name_snapshot, host_snapshot, port_snapshot, username_snapshot,
+        "SELECT id, batch_id, server_id, server_name_snapshot, host_snapshot, port_snapshot, username_snapshot,
                 started_at, finished_at, status, total_commands, success_count, failed_count, skipped_count
          FROM executions ORDER BY started_at DESC",
     )?;
     let rows = stmt.query_map([], |row| {
         Ok(ExecutionRecord {
             id: row.get(0)?,
-            server_id: row.get(1)?,
-            server_name_snapshot: row.get(2)?,
-            host_snapshot: row.get(3)?,
-            port_snapshot: row.get::<_, i64>(4)? as u16,
-            username_snapshot: row.get(5)?,
-            started_at: row.get(6)?,
-            finished_at: row.get(7)?,
-            status: row.get(8)?,
-            total_commands: row.get::<_, i64>(9)? as usize,
-            success_count: row.get::<_, i64>(10)? as usize,
-            failed_count: row.get::<_, i64>(11)? as usize,
-            skipped_count: row.get::<_, i64>(12)? as usize,
+            batch_id: row.get(1)?,
+            server_id: row.get(2)?,
+            server_name_snapshot: row.get(3)?,
+            host_snapshot: row.get(4)?,
+            port_snapshot: row.get::<_, i64>(5)? as u16,
+            username_snapshot: row.get(6)?,
+            started_at: row.get(7)?,
+            finished_at: row.get(8)?,
+            status: row.get(9)?,
+            total_commands: row.get::<_, i64>(10)? as usize,
+            success_count: row.get::<_, i64>(11)? as usize,
+            failed_count: row.get::<_, i64>(12)? as usize,
+            skipped_count: row.get::<_, i64>(13)? as usize,
         })
     })?;
     let mut out = Vec::new();
@@ -174,6 +177,10 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(include_str!("../../migrations/0001_initial.sql"))
             .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0002_credential_store.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../migrations/0003_multi_server.sql"))
+            .unwrap();
         conn
     }
 
@@ -182,6 +189,7 @@ mod tests {
         let conn = mem_db();
         let record = ExecutionRecord {
             id: "exec-1".into(),
+            batch_id: Some("batch-1".into()),
             server_id: Some("server-1".into()),
             server_name_snapshot: "RHEL-01".into(),
             host_snapshot: "10.10.10.101".into(),
