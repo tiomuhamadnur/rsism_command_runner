@@ -1,18 +1,25 @@
 use crate::application::command_service;
 use crate::state::{AppState, TaxonomyDeleteDraft, TaxonomyDeleteKind};
 use crate::ui::{
-    P, card_frame, compact_button, compact_danger_button, danger_button, h_rule, primary_button,
+    card_frame, compact_button, compact_danger_button, danger_button, h_rule, p, primary_button,
     table_frame,
 };
 use egui::{Frame, RichText, ScrollArea};
 
 pub fn show_tab(ui: &mut egui::Ui, state: &mut AppState) {
-    card_frame().show(ui, |ui| {
-        ui.label(RichText::new("KATEGORI & TAG").size(13.5).strong().color(P.text));
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    card_frame(&ctx).show(ui, |ui| {
         ui.label(
-            RichText::new("Kategori dan tag membantu mengelompokkan command agar mudah difilter.")
+            RichText::new("CATEGORIES & TAGS")
+                .size(13.5)
+                .strong()
+                .color(pal.text),
+        );
+        ui.label(
+            RichText::new("Categories and tags help organize commands for faster filtering.")
                 .size(11.5)
-                .color(P.text_muted),
+                .color(pal.text_muted),
         );
         ui.add_space(6.0);
         h_rule(ui);
@@ -40,16 +47,18 @@ pub fn show_tab(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
-    ui.label(RichText::new("Kategori").strong().size(13.0));
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    ui.label(RichText::new("Categories").strong().size(13.0));
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let input_w = (ui.available_width() - 95.0).max(120.0);
         ui.add(
             egui::TextEdit::singleline(&mut state.taxonomy_new_category)
-                .hint_text("Nama kategori baru...")
+                .hint_text("New category name...")
                 .desired_width(input_w),
         );
-        if ui.add(primary_button("+ Tambah")).clicked()
+        if ui.add(primary_button(&ctx, "+ Add")).clicked()
             && command_service::add_category(
                 state,
                 state.taxonomy_new_category.clone(),
@@ -70,15 +79,25 @@ fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
     let mut active_draft: Option<(String, String)> = ui.ctx().data(|d| d.get_temp(draft_key));
     let mut rename: Option<(String, String)> = None;
 
-    table_frame().show(ui, |ui| {
+    table_frame(&ctx).show(ui, |ui| {
         Frame::NONE
-            .fill(P.table_header)
+            .fill(pal.table_header)
             .inner_margin(egui::Margin::symmetric(8, 5))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Nama Kategori").size(11.0).strong().color(P.text_muted));
+                    ui.label(
+                        RichText::new("Category Name")
+                            .size(11.0)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Dipakai / Aksi").size(11.0).strong().color(P.text_muted));
+                        ui.label(
+                            RichText::new("Used / Action")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                     });
                 });
             });
@@ -95,7 +114,11 @@ fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
                         _ => name.clone(),
                     };
                     Frame::NONE
-                        .fill(if idx % 2 == 1 { P.surface_alt } else { P.surface })
+                        .fill(if idx % 2 == 1 {
+                            pal.surface_alt
+                        } else {
+                            pal.surface
+                        })
                         .inner_margin(egui::Margin::symmetric(8, 4))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
@@ -125,10 +148,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui
-                                            .add(compact_danger_button("Hapus"))
-                                            .clicked()
-                                        {
+                                        if ui.add(compact_danger_button(&ctx, "Delete")).clicked() {
                                             command_service::open_taxonomy_delete(
                                                 state,
                                                 TaxonomyDeleteDraft {
@@ -143,7 +163,7 @@ fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
                                         ui.label(
                                             RichText::new(format!("{usage}x"))
                                                 .size(11.0)
-                                                .color(P.text_muted),
+                                                .color(pal.text_muted),
                                         );
                                     },
                                 );
@@ -169,16 +189,18 @@ fn show_categories(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn show_tags(ui: &mut egui::Ui, state: &mut AppState) {
-    ui.label(RichText::new("Tag").strong().size(13.0));
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    ui.label(RichText::new("Tags").strong().size(13.0));
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         let input_w = (ui.available_width() - 95.0).max(120.0);
         ui.add(
             egui::TextEdit::singleline(&mut state.taxonomy_new_tag)
-                .hint_text("Nama tag baru...")
+                .hint_text("New tag name...")
                 .desired_width(input_w),
         );
-        if ui.add(primary_button("+ Tambah")).clicked()
+        if ui.add(primary_button(&ctx, "+ Add")).clicked()
             && command_service::add_tag(state, state.taxonomy_new_tag.clone())
         {
             state.taxonomy_new_tag.clear();
@@ -195,15 +217,25 @@ fn show_tags(ui: &mut egui::Ui, state: &mut AppState) {
     let mut active_draft: Option<(String, String)> = ui.ctx().data(|d| d.get_temp(draft_key));
     let mut rename: Option<(String, String)> = None;
 
-    table_frame().show(ui, |ui| {
+    table_frame(&ctx).show(ui, |ui| {
         Frame::NONE
-            .fill(P.table_header)
+            .fill(pal.table_header)
             .inner_margin(egui::Margin::symmetric(8, 5))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Nama Tag").size(11.0).strong().color(P.text_muted));
+                    ui.label(
+                        RichText::new("Tag Name")
+                            .size(11.0)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Dipakai / Aksi").size(11.0).strong().color(P.text_muted));
+                        ui.label(
+                            RichText::new("Used / Action")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                     });
                 });
             });
@@ -220,7 +252,11 @@ fn show_tags(ui: &mut egui::Ui, state: &mut AppState) {
                         _ => name.clone(),
                     };
                     Frame::NONE
-                        .fill(if idx % 2 == 1 { P.surface_alt } else { P.surface })
+                        .fill(if idx % 2 == 1 {
+                            pal.surface_alt
+                        } else {
+                            pal.surface
+                        })
                         .inner_margin(egui::Margin::symmetric(8, 4))
                         .show(ui, |ui| {
                             ui.horizontal(|ui| {
@@ -250,10 +286,7 @@ fn show_tags(ui: &mut egui::Ui, state: &mut AppState) {
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {
-                                        if ui
-                                            .add(compact_danger_button("Hapus"))
-                                            .clicked()
-                                        {
+                                        if ui.add(compact_danger_button(&ctx, "Delete")).clicked() {
                                             command_service::open_taxonomy_delete(
                                                 state,
                                                 TaxonomyDeleteDraft {
@@ -268,7 +301,7 @@ fn show_tags(ui: &mut egui::Ui, state: &mut AppState) {
                                         ui.label(
                                             RichText::new(format!("{usage}x"))
                                                 .size(11.0)
-                                                .color(P.text_muted),
+                                                .color(pal.text_muted),
                                         );
                                     },
                                 );
@@ -298,24 +331,26 @@ fn show_delete_confirmation(
     state: &mut AppState,
     draft: &TaxonomyDeleteDraft,
 ) {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
     let label = match draft.kind {
-        TaxonomyDeleteKind::Category => "kategori",
+        TaxonomyDeleteKind::Category => "category",
         TaxonomyDeleteKind::Tag => "tag",
     };
     let mut replacement = draft.replacement_id.clone();
     Frame::NONE
-        .fill(P.warning_soft)
-        .stroke(egui::Stroke::new(1.0, P.warning))
+        .fill(pal.warning_soft)
+        .stroke(egui::Stroke::new(1.0, pal.warning))
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(10.0)
         .show(ui, |ui| {
             ui.label(
                 RichText::new(format!(
-                    "Hapus {label} '{}' (digunakan oleh {} command)?",
+                    "Delete {label} '{}' (used by {} command(s))?",
                     draft.name, draft.usage_count
                 ))
                 .strong()
-                .color(P.warning),
+                .color(pal.warning),
             );
             let options: Vec<(String, String)> = match draft.kind {
                 TaxonomyDeleteKind::Category => state
@@ -334,23 +369,23 @@ fn show_delete_confirmation(
             let selected_text = replacement
                 .as_deref()
                 .and_then(|id| options.iter().find(|(o, _)| o == id).map(|(_, n)| n.as_str()))
-                .unwrap_or("Kosongkan relasi")
+                .unwrap_or("Clear relationship")
                 .to_string();
 
             ui.horizontal_wrapped(|ui| {
-                ui.label("Pengganti:");
+                ui.label("Replacement:");
                 egui::ComboBox::from_id_salt("taxonomy_replacement")
                     .selected_text(selected_text)
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut replacement, None, "Kosongkan relasi");
+                        ui.selectable_value(&mut replacement, None, "Clear relationship");
                         for (id, name) in &options {
                             ui.selectable_value(&mut replacement, Some(id.clone()), name);
                         }
                     });
-                if ui.add(compact_button("Batal")).clicked() {
+                if ui.add(compact_button(&ctx, "Cancel")).clicked() {
                     state.taxonomy_delete = None;
                 }
-                if ui.add(danger_button("Konfirmasi Hapus")).clicked() {
+                if ui.add(danger_button(&ctx, "Confirm Delete")).clicked() {
                     if let Some(active) = state.taxonomy_delete.as_mut() {
                         active.replacement_id = replacement;
                     }

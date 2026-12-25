@@ -30,10 +30,13 @@ pub fn load_state(conn: Connection) -> AppResult<AppState> {
         sync_state(&conn, &state, None)?;
         state.log(
             LogLevel::Info,
-            "RIM Command Runner siap (first run: data contoh disimpan ke SQLite).",
+            "RSISM Command Runner ready (first run: sample data saved to SQLite).",
         );
     } else {
-        state.log(LogLevel::Info, "RIM Command Runner siap (data dimuat dari SQLite).");
+        state.log(
+            LogLevel::Info,
+            "RSISM Command Runner ready (data loaded from SQLite).",
+        );
     }
 
     state.vault = if credential_store::is_initialized(&conn)? {
@@ -41,6 +44,11 @@ pub fn load_state(conn: Connection) -> AppResult<AppState> {
     } else {
         VaultState::Setup
     };
+    state.dark_mode = database::get_setting(&conn, "theme")
+        .ok()
+        .flatten()
+        .as_deref()
+        == Some("dark");
     state.db = Some(conn);
     Ok(state)
 }
@@ -107,8 +115,8 @@ pub fn persist(state: &mut AppState) -> bool {
     };
     let store = state.vault.store();
     if let Err(err) = sync_state(conn, state, store) {
-        tracing::error!("Gagal menyimpan database: {err}");
-        state.log(LogLevel::Error, format!("Gagal menyimpan database: {err}"));
+        tracing::error!("Failed to save database: {err}");
+        state.log(LogLevel::Error, format!("Failed to save database: {err}"));
         return false;
     }
     true

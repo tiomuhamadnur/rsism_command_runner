@@ -2,27 +2,35 @@ use crate::application::{command_service, connection_service, execution_service}
 use crate::domain::execution::LogLevel;
 use crate::state::AppState;
 use crate::ui::{
-    P, badge, card_frame, compact_button, compact_danger_button, danger_button, h_rule,
-    primary_button, secondary_button, table_frame,
+    IconKind, badge, card_frame, compact_button, danger_button, draw_check_icon, h_rule,
+    icon_button, p, primary_button, secondary_button, table_frame,
 };
-use egui::{CornerRadius, Frame, Layout, RichText, Stroke};
+use egui::{Frame, Layout, RichText};
 
 pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
     let busy = state.is_busy();
     let target_ids = execution_service::target_servers_for_run(state);
     let target_count = target_ids.len();
     let selected_cmd_count = state.selected_commands().len();
     let total_tasks = target_count * selected_cmd_count;
 
-    card_frame().inner_margin(10.0).show(ui, |ui| {
+    card_frame(&ctx).inner_margin(10.0).show(ui, |ui| {
         // Row 1: Quick custom command input (ad-hoc across all selected servers)
         ui.horizontal(|ui| {
-            ui.label(RichText::new("$").monospace().strong().size(13.5).color(P.accent));
-            let quick_w = (ui.available_width() - 250.0).max(120.0);
+            ui.label(
+                RichText::new("$")
+                    .monospace()
+                    .strong()
+                    .size(13.5)
+                    .color(pal.accent),
+            );
+            let quick_w = (ui.available_width() - 220.0).max(120.0);
             let input_resp = ui.add(
                 egui::TextEdit::singleline(&mut state.quick_command)
                     .font(egui::TextStyle::Monospace)
-                    .hint_text("Jalankan command cepat ke semua server terpilih (contoh: df -h)")
+                    .hint_text("Run a quick command on all selected servers (e.g., df -h)")
                     .desired_width(quick_w),
             );
             let enter_run = input_resp.has_focus()
@@ -34,16 +42,16 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
                     .hint_text("60")
                     .desired_width(40.0),
             )
-            .on_hover_text("Timeout (detik)");
-            ui.label(RichText::new("s").size(11.5).color(P.text_muted));
+            .on_hover_text("Timeout (seconds)");
+            ui.label(RichText::new("s").size(11.5).color(pal.text_muted));
 
             let can_quick = !busy
                 && target_count > 0
                 && !state.quick_command.trim().is_empty()
                 && state.vault.is_unlocked();
             if ui
-                .add_enabled(can_quick, secondary_button("Jalankan Cepat"))
-                .on_hover_text("Eksekusi langsung command bebas ini di semua server terpilih")
+                .add_enabled(can_quick, secondary_button(&ctx, "Quick Run"))
+                .on_hover_text("Execute this ad-hoc command on all selected servers")
                 .clicked()
                 || (enter_run && can_quick)
             {
@@ -58,37 +66,45 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
         // Row 2: Batch execution summary + concurrency + primary Run CTA
         ui.horizontal_wrapped(|ui| {
             let summary_text = if target_count == 0 {
-                "Pilih minimal 1 server".to_string()
+                "Select at least 1 server".to_string()
             } else if selected_cmd_count == 0 {
-                format!("{target_count} server siap  •  centang command atau isi command cepat")
+                format!("{target_count} server(s) ready  |  check commands or enter a quick command")
             } else {
-                format!("{selected_cmd_count} command × {target_count} server = {total_tasks} tugas")
+                format!("{selected_cmd_count} command(s) x {target_count} server(s) = {total_tasks} task(s)")
             };
             badge(
                 ui,
                 &summary_text,
-                if total_tasks > 0 { P.accent } else { P.text_muted },
-                if total_tasks > 0 { P.accent_soft } else { P.surface_alt },
+                if total_tasks > 0 {
+                    pal.accent
+                } else {
+                    pal.text_muted
+                },
+                if total_tasks > 0 {
+                    pal.accent_soft
+                } else {
+                    pal.surface_alt
+                },
             );
 
             ui.add_space(6.0);
-            ui.label(RichText::new("Paralel:").size(12.0).color(P.text_muted));
+            ui.label(RichText::new("Parallel:").size(12.0).color(pal.text_muted));
             let conc_label = if state.max_concurrency == 0 {
-                "Semua".to_string()
+                "All".to_string()
             } else {
-                format!("{} server", state.max_concurrency)
+                format!("{} server(s)", state.max_concurrency)
             };
             egui::ComboBox::from_id_salt("max_concurrency_select")
                 .selected_text(conc_label)
-                .width(88.0)
+                .width(96.0)
                 .show_ui(ui, |ui| {
                     for (val, label) in [
-                        (1usize, "1 (Urut)"),
-                        (2, "2 server"),
-                        (3, "3 server"),
-                        (5, "5 server"),
-                        (10, "10 server"),
-                        (0, "Semua"),
+                        (1usize, "1 (Sequential)"),
+                        (2, "2 servers"),
+                        (3, "3 servers"),
+                        (5, "5 servers"),
+                        (10, "10 servers"),
+                        (0, "All"),
                     ] {
                         ui.selectable_value(&mut state.max_concurrency, val, label);
                     }
@@ -96,7 +112,7 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
 
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                 if state.active_execution.is_some() {
-                    if ui.add(danger_button("Stop Semua")).clicked() {
+                    if ui.add(danger_button(&ctx, "Stop All")).clicked() {
                         execution_service::cancel_execution(state);
                     }
                 } else {
@@ -105,13 +121,13 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
                         && (selected_cmd_count > 0 || !state.quick_command.trim().is_empty())
                         && state.vault.is_unlocked();
                     let label = if target_count > 1 {
-                        format!("Jalankan ({target_count} Server)")
+                        format!("Run ({target_count} Servers)")
                     } else {
-                        "Jalankan".to_string()
+                        "Run".to_string()
                     };
                     if ui
-                        .add_enabled(can_run, primary_button(label))
-                        .on_hover_text("Jalankan command terpilih secara paralel ke semua server terpilih")
+                        .add_enabled(can_run, primary_button(&ctx, label))
+                        .on_hover_text("Run selected commands in parallel across all selected servers")
                         .clicked()
                     {
                         execution_service::request_run_confirmation(state);
@@ -120,8 +136,8 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
 
                 let can_test = connection_service::can_test_connection(state);
                 if ui
-                    .add_enabled(can_test, secondary_button("Test Koneksi"))
-                    .on_hover_text("Uji koneksi SSH & verifikasi host key semua server terpilih")
+                    .add_enabled(can_test, secondary_button(&ctx, "Test Connection"))
+                    .on_hover_text("Test SSH connection & verify host keys for selected servers")
                     .clicked()
                 {
                     connection_service::request_test_connection(state);
@@ -132,10 +148,12 @@ pub fn show_action_bar(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32) {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
     let busy = state.is_busy();
     let compact = ui.available_width() < 760.0;
 
-    card_frame().inner_margin(10.0).show(ui, |ui| {
+    card_frame(&ctx).inner_margin(10.0).show(ui, |ui| {
         // Toolbar & filters (responsive wrap)
         show_filters_toolbar(ui, state, busy, compact);
         ui.add_space(6.0);
@@ -144,37 +162,23 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
             state.visible_commands().into_iter().cloned().collect();
         let total_avail = state.server_commands().len();
 
-        table_frame().show(ui, |ui| {
+        table_frame(&ctx).show(ui, |ui| {
             // Table Header
             Frame::NONE
-                .fill(P.table_header)
+                .fill(pal.table_header)
                 .inner_margin(egui::Margin::symmetric(8, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.add_sized(
-                            [24.0, 16.0],
-                            egui::Label::new(RichText::new("✓").size(11.0).strong().color(P.text_muted)),
-                        );
+                        ui.allocate_ui(egui::vec2(24.0, 16.0), |ui| {
+                            draw_check_icon(ui, 13.0, pal.text_muted);
+                        });
                         let avail = ui.available_width();
                         if compact {
                             let cmd_w = (avail - 165.0).max(120.0);
-                            ui.add_sized(
-                                [cmd_w, 16.0],
-                                egui::Label::new(
-                                    RichText::new("Nama / Command")
-                                        .size(11.0)
-                                        .strong()
-                                        .color(P.text_muted),
-                                ),
-                            );
-                            ui.add_sized(
-                                [48.0, 16.0],
-                                egui::Label::new(
-                                    RichText::new("Waktu").size(11.0).strong().color(P.text_muted),
-                                ),
-                            );
+                            col_header(ui, cmd_w, "Name / Command");
+                            col_header(ui, 48.0, "Time");
                         } else {
-                            let action_w = 132.0;
+                            let action_w = 136.0;
                             let timeout_w = 56.0;
                             let scope_w = 88.0;
                             let cat_w = 130.0;
@@ -182,12 +186,12 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                             let name_w = (rest * 0.38).max(100.0);
                             let cmd_w = (rest * 0.62).max(120.0);
 
-                            col_header(ui, name_w, "Nama");
+                            col_header(ui, name_w, "Name");
                             col_header(ui, cmd_w, "Command");
                             col_header(ui, scope_w, "Scope");
-                            col_header(ui, cat_w, "Kategori / Tag");
+                            col_header(ui, cat_w, "Category / Tag");
                             col_header(ui, timeout_w, "Timeout");
-                            col_header(ui, action_w, "Aksi");
+                            col_header(ui, action_w, "Actions");
                         }
                     });
                 });
@@ -195,7 +199,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
 
             egui::ScrollArea::vertical()
                 .id_salt("command_table_scroll")
-                .max_height((max_height - 62.0).max(80.0))
+                .max_height((max_height - 62.0).max(60.0))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     if ordered.is_empty() {
@@ -203,12 +207,12 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                         ui.vertical_centered(|ui| {
                             ui.label(
                                 RichText::new(if total_avail == 0 {
-                                    "Belum ada command. Klik '+ Command' untuk menambahkan."
+                                    "No commands yet. Click '+ Command' to add one."
                                 } else {
-                                    "Tidak ada command yang cocok dengan filter."
+                                    "No commands match the current filter."
                                 })
                                 .size(12.0)
-                                .color(P.text_muted),
+                                .color(pal.text_muted),
                             );
                         });
                         ui.add_space(20.0);
@@ -218,10 +222,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                     for (idx, item) in ordered.iter().enumerate() {
                         let scope_label = match item.server_id.as_deref() {
                             None => "Global".to_string(),
-                            Some(sid) => state
-                                .server_name(sid)
-                                .unwrap_or("Server")
-                                .to_string(),
+                            Some(sid) => state.server_name(sid).unwrap_or("Server").to_string(),
                         };
                         let is_global = item.server_id.is_none();
                         let cat_name = state
@@ -234,11 +235,11 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                             .collect();
 
                         let row_bg = if item.selected {
-                            P.row_selected
+                            pal.row_selected
                         } else if idx % 2 == 1 {
-                            P.surface_alt
+                            pal.surface_alt
                         } else {
-                            P.surface
+                            pal.surface
                         };
 
                         let mut selected = item.selected;
@@ -267,19 +268,23 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                             .size(12.0)
                                                             .strong()
                                                             .color(if item.enabled {
-                                                                P.text
+                                                                pal.text
                                                             } else {
-                                                                P.text_muted
+                                                                pal.text_muted
                                                             }),
                                                     );
                                                     badge(
                                                         ui,
                                                         &scope_label,
-                                                        if is_global { P.success } else { P.info },
                                                         if is_global {
-                                                            P.success_soft
+                                                            pal.success
                                                         } else {
-                                                            P.info_soft
+                                                            pal.info
+                                                        },
+                                                        if is_global {
+                                                            pal.success_soft
+                                                        } else {
+                                                            pal.info_soft
                                                         },
                                                     );
                                                 });
@@ -287,7 +292,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                     RichText::new(single_line(&item.command_text))
                                                         .size(11.0)
                                                         .monospace()
-                                                        .color(P.text_muted),
+                                                        .color(pal.text_muted),
                                                 );
                                             });
                                         });
@@ -297,12 +302,12 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                 RichText::new(format!("{}s", item.timeout_seconds))
                                                     .size(11.5)
                                                     .monospace()
-                                                    .color(P.text_muted),
+                                                    .color(pal.text_muted),
                                             ),
                                         );
                                         row_actions(ui, state, &item.id, busy, true);
                                     } else {
-                                        let action_w = 132.0;
+                                        let action_w = 136.0;
                                         let timeout_w = 56.0;
                                         let scope_w = 88.0;
                                         let cat_w = 130.0;
@@ -324,16 +329,16 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                             .size(12.5)
                                                             .strong()
                                                             .color(if item.enabled {
-                                                                P.text
+                                                                pal.text
                                                             } else {
-                                                                P.text_muted
+                                                                pal.text_muted
                                                             }),
                                                     )
                                                     .truncate(),
                                                 )
                                                 .on_hover_text(&item.description);
                                                 if !item.enabled {
-                                                    badge(ui, "Off", P.text_muted, P.surface_alt);
+                                                    badge(ui, "Off", pal.text_muted, pal.surface_alt);
                                                 }
                                             });
                                         });
@@ -344,7 +349,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                     RichText::new(single_line(&item.command_text))
                                                         .size(11.5)
                                                         .monospace()
-                                                        .color(P.command),
+                                                        .color(pal.command),
                                                 )
                                                 .truncate(),
                                             )
@@ -355,22 +360,30 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                             badge(
                                                 ui,
                                                 &scope_label,
-                                                if is_global { P.success } else { P.info },
-                                                if is_global { P.success_soft } else { P.info_soft },
+                                                if is_global {
+                                                    pal.success
+                                                } else {
+                                                    pal.info
+                                                },
+                                                if is_global {
+                                                    pal.success_soft
+                                                } else {
+                                                    pal.info_soft
+                                                },
                                             );
                                         });
 
                                         ui.allocate_ui(egui::vec2(cat_w, 24.0), |ui| {
                                             ui.horizontal(|ui| {
                                                 if let Some(cn) = &cat_name {
-                                                    badge(ui, cn, P.command, P.command_soft);
+                                                    badge(ui, cn, pal.command, pal.command_soft);
                                                 } else if let Some(first_tag) = tag_names.first() {
-                                                    badge(ui, first_tag, P.info, P.info_soft);
+                                                    badge(ui, first_tag, pal.info, pal.info_soft);
                                                 } else {
                                                     ui.label(
                                                         RichText::new("-")
                                                             .size(11.0)
-                                                            .color(P.text_muted),
+                                                            .color(pal.text_muted),
                                                     );
                                                 }
                                             });
@@ -381,7 +394,7 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                                                 RichText::new(format!("{}s", item.timeout_seconds))
                                                     .size(11.5)
                                                     .monospace()
-                                                    .color(P.text_muted),
+                                                    .color(pal.text_muted),
                                             );
                                         });
 
@@ -398,13 +411,11 @@ pub fn show_table_card(ui: &mut egui::Ui, state: &mut AppState, max_height: f32)
                     }
                 });
         });
-
-        let _ = CornerRadius::same(0);
-        let _ = Stroke::NONE;
     });
 }
 
 fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, compact: bool) {
+    let ctx = ui.ctx().clone();
     let categories: Vec<(String, String)> = state
         .categories
         .iter()
@@ -425,8 +436,8 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
 
     ui.horizontal_wrapped(|ui| {
         if ui
-            .add_enabled(!busy, primary_button("+ Command"))
-            .on_hover_text("Tambah command baru (bisa Global untuk semua server atau khusus 1 server)")
+            .add_enabled(!busy, primary_button(&ctx, "+ Command"))
+            .on_hover_text("Add a new command (Global or for a specific server)")
             .clicked()
         {
             command_service::start_create_command(state);
@@ -437,7 +448,7 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
         if ui
             .add(
                 egui::TextEdit::singleline(&mut search)
-                    .hint_text("Cari command...")
+                    .hint_text("Search commands...")
                     .desired_width(if compact { 120.0 } else { 170.0 }),
             )
             .changed()
@@ -449,12 +460,12 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
             .selected_text(
                 state
                     .category_name(cat.as_deref())
-                    .unwrap_or("Semua Kategori")
+                    .unwrap_or("All Categories")
                     .to_string(),
             )
-            .width(120.0)
+            .width(125.0)
             .show_ui(ui, |ui| {
-                if ui.selectable_value(&mut cat, None, "Semua Kategori").clicked() {
+                if ui.selectable_value(&mut cat, None, "All Categories").clicked() {
                     changed = true;
                 }
                 for (id, name) in &categories {
@@ -468,12 +479,12 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
             .selected_text(
                 tag.as_deref()
                     .and_then(|id| tags.iter().find(|(t, _)| t == id).map(|(_, n)| n.as_str()))
-                    .unwrap_or("Semua Tag")
+                    .unwrap_or("All Tags")
                     .to_string(),
             )
             .width(100.0)
             .show_ui(ui, |ui| {
-                if ui.selectable_value(&mut tag, None, "Semua Tag").clicked() {
+                if ui.selectable_value(&mut tag, None, "All Tags").clicked() {
                     changed = true;
                 }
                 for (id, name) in &tags {
@@ -483,7 +494,7 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
                 }
             });
 
-        if filters_active && ui.add(compact_button("Reset")).clicked() {
+        if filters_active && ui.add(compact_button(&ctx, "Reset")).clicked() {
             state.filters.clear();
         } else if changed {
             state.filters.category_id = cat;
@@ -493,13 +504,13 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
 
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .add_enabled(!busy && selected_count > 0, compact_button("Kosongkan"))
+                .add_enabled(!busy && selected_count > 0, compact_button(&ctx, "Clear"))
                 .clicked()
             {
                 command_service::select_visible(state, false, true);
             }
             if ui
-                .add_enabled(!busy && visible_count > 0, compact_button("Pilih Semua"))
+                .add_enabled(!busy && visible_count > 0, compact_button(&ctx, "Select All"))
                 .clicked()
             {
                 command_service::select_visible(state, true, false);
@@ -509,41 +520,31 @@ fn show_filters_toolbar(ui: &mut egui::Ui, state: &mut AppState, busy: bool, com
 }
 
 fn col_header(ui: &mut egui::Ui, width: f32, text: &str) {
+    let pal = p(ui.ctx());
     ui.add_sized(
         [width, 16.0],
-        egui::Label::new(RichText::new(text).size(11.0).strong().color(P.text_muted)),
+        egui::Label::new(RichText::new(text).size(11.0).strong().color(pal.text_muted)),
     );
 }
 
 fn row_actions(ui: &mut egui::Ui, state: &mut AppState, id: &str, busy: bool, tight: bool) {
+    let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        if ui.add_enabled(!busy, compact_button("Edit")).clicked() {
+        if ui.add_enabled(!busy, compact_button(&ctx, "Edit")).clicked() {
             command_service::start_edit_command(state, id);
         }
         if !tight {
-            if ui
-                .add_enabled(!busy, compact_button("↑"))
-                .on_hover_text("Naikkan urutan")
-                .clicked()
-            {
+            if icon_button(ui, !busy, IconKind::ArrowUp, false, "Move up").clicked() {
                 command_service::move_command(state, id, true);
             }
-            if ui
-                .add_enabled(!busy, compact_button("↓"))
-                .on_hover_text("Turunkan urutan")
-                .clicked()
-            {
+            if icon_button(ui, !busy, IconKind::ArrowDown, false, "Move down").clicked() {
                 command_service::move_command(state, id, false);
             }
         }
-        if ui
-            .add_enabled(!busy, compact_danger_button("×"))
-            .on_hover_text("Hapus command")
-            .clicked()
-        {
+        if icon_button(ui, !busy, IconKind::Close, true, "Delete command").clicked() {
             command_service::delete_command(state, id);
-            state.log(LogLevel::Info, "Daftar command diperbarui.");
+            state.log(LogLevel::Info, "Command list updated.");
         }
     });
 }

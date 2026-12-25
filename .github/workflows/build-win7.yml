@@ -1,0 +1,70 @@
+name: Build Portable (Windows 7 / 10 / 11)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "assets/**"
+      - "migrations/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".github/workflows/build-win7.yml"
+
+jobs:
+  build-win7:
+    name: Build x86_64-win7-windows-msvc (Portable)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC Developer Environment (for rc.exe icon embedding)
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Rust nightly with rust-src
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+
+      - name: Cache cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: win7-nightly
+
+      - name: Build portable release binary (Win7 target, static CRT)
+        shell: pwsh
+        env:
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: |
+          cargo build --release `
+            --target x86_64-win7-windows-msvc `
+            -Z build-std=std,panic_abort
+
+      - name: Package portable zip & SHA-256 checksum
+        shell: pwsh
+        run: |
+          $pkgDir = "dist\RSISM-Command-Runner"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+
+          $exeSrc = "target\x86_64-win7-windows-msvc\release\rim-command-runner.exe"
+          Copy-Item $exeSrc "$pkgDir\RSISM-Command-Runner.exe" -Force
+
+          $zipPath = "dist\RSISM-Command-Runner-win7-portable.zip"
+          if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+          Compress-Archive -Path "$pkgDir\*" -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash
+          "$hash  RSISM-Command-Runner-win7-portable.zip" | Set-Content -Path "dist\RSISM-Command-Runner-win7-SHA256.txt" -Encoding ASCII
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSISM-Command-Runner-win7-portable
+          path: |
+            dist\RSISM-Command-Runner-win7-portable.zip
+            dist\RSISM-Command-Runner-win7-SHA256.txt
+          retention-days: 30

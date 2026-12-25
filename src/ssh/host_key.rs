@@ -105,7 +105,7 @@ pub fn require_stored(
     let info = get(conn, host, port)?;
     if info.is_none() {
         return Err(AppError::Ssh(
-            "Host key belum diverifikasi untuk server ini.".to_string(),
+            "Host key has not been verified for this server yet.".to_string(),
         ));
     }
     Ok(info)

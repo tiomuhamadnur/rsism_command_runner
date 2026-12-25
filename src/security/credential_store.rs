@@ -43,12 +43,12 @@ pub fn is_initialized(conn: &Connection) -> AppResult<bool> {
 pub fn setup(conn: &Connection, master: &str) -> AppResult<CredentialStore> {
     if master.len() < 8 {
         return Err(AppError::Credential(
-            "Master password minimal 8 karakter.".to_string(),
+            "Master password must be at least 8 characters.".to_string(),
         ));
     }
     if is_initialized(conn)? {
         return Err(AppError::Credential(
-            "Master password sudah dibuat pada database ini.".to_string(),
+            "A master password is already configured for this database.".to_string(),
         ));
     }
 
@@ -69,14 +69,14 @@ pub fn setup(conn: &Connection, master: &str) -> AppResult<CredentialStore> {
 pub fn unlock(conn: &Connection, master: &str) -> AppResult<CredentialStore> {
     let Some(verifier) = load_verifier(conn)? else {
         return Err(AppError::Credential(
-            "Master password belum diatur pada database ini.".to_string(),
+            "Master password has not been set up for this database.".to_string(),
         ));
     };
     let key = encryption::derive_key(master, &verifier.salt)?;
     match encryption::decrypt(&key, &verifier.ciphertext, &verifier.nonce) {
         Ok(plain) if plain == encryption::VERIFIER_MARKER => Ok(CredentialStore { key }),
-        Ok(_) => Err(AppError::Credential("Data verifier credential tidak dikenal.".to_string())),
-        Err(_) => Err(AppError::Credential("Master password salah.".to_string())),
+        Ok(_) => Err(AppError::Credential("Unrecognized credential verifier data.".to_string())),
+        Err(_) => Err(AppError::Credential("Incorrect master password.".to_string())),
     }
 }
 
@@ -89,7 +89,7 @@ impl CredentialStore {
     pub fn decrypt_credential(&self, blob: &[u8], nonce: &[u8]) -> AppResult<String> {
         let plain = encryption::decrypt(&self.key, blob, nonce)?;
         String::from_utf8(plain)
-            .map_err(|_| AppError::Credential("Credential terenkripsi tidak valid.".to_string()))
+            .map_err(|_| AppError::Credential("Encrypted credential is invalid.".to_string()))
     }
 
     pub fn decrypt_for_server(&self, conn: &Connection, server_id: &str) -> AppResult<Option<String>> {

@@ -2,7 +2,7 @@ use crate::domain::errors::AppResult;
 use crate::storage::database::backup_database;
 use rusqlite::Connection;
 
-pub const LATEST_VERSION: i64 = 3;
+pub const LATEST_VERSION: i64 = 4;
 
 pub fn run(conn: &Connection, was_existing: bool) -> AppResult<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);")?;
@@ -47,6 +47,7 @@ fn sql_for(version: i64) -> &'static str {
         1 => include_str!("../../migrations/0001_initial.sql"),
         2 => include_str!("../../migrations/0002_credential_store.sql"),
         3 => include_str!("../../migrations/0003_multi_server.sql"),
+        4 => include_str!("../../migrations/0004_settings.sql"),
         _ => "",
     }
 }

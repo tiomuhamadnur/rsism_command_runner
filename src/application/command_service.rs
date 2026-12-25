@@ -12,11 +12,11 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
     let timeout = draft.timeout_seconds.trim().parse::<u64>().unwrap_or(0);
 
     let error = if name.is_empty() {
-        Some("Nama command wajib diisi.".to_string())
+        Some("Command name is required.".to_string())
     } else if command_text.is_empty() {
-        Some("Isi command wajib diisi.".to_string())
+        Some("Command text is required.".to_string())
     } else if timeout == 0 {
-        Some("Timeout harus angka lebih dari 0 detik.".to_string())
+        Some("Timeout must be greater than 0 seconds.".to_string())
     } else {
         None
     };
@@ -58,7 +58,7 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
                 command.selected = false;
             }
             let updated_name = command.name.clone();
-            state.log(LogLevel::Info, format!("Command '{updated_name}' diperbarui."));
+            state.log(LogLevel::Info, format!("Command '{updated_name}' updated."));
         }
     } else {
         let mut command = Command::new(
@@ -73,14 +73,14 @@ pub fn save_command_draft(state: &mut AppState) -> bool {
             clean_tags,
         );
         command.selected = false;
-        state.log(LogLevel::Info, format!("Command '{}' ditambahkan.", command.name));
+        state.log(LogLevel::Info, format!("Command '{}' added.", command.name));
         state.commands.push(command);
     }
 
     state.command_draft = None;
     let saved = crate::storage::persist(state);
     if !saved {
-        state.log(LogLevel::Error, "Perubahan command belum tersimpan ke database.");
+        state.log(LogLevel::Error, "Command changes could not be saved to the database.");
     }
     saved
 }
@@ -108,7 +108,7 @@ pub fn delete_command(state: &mut AppState, command_id: &str) {
     if let Some(pos) = state.commands.iter().position(|c| c.id == command_id) {
         let removed = state.commands.remove(pos);
         normalize_order(state);
-        state.log(LogLevel::Warning, format!("Command '{}' dihapus.", removed.name));
+        state.log(LogLevel::Warning, format!("Command '{}' deleted.", removed.name));
         crate::storage::persist(state);
     }
 }
@@ -190,7 +190,7 @@ pub fn add_category(state: &mut AppState, name: String, description: String) -> 
     state.categories.push(Category::new(name, description.trim().to_string(), order));
     let saved = crate::storage::persist(state);
     if !saved {
-        state.log(LogLevel::Error, "Category belum tersimpan ke database.");
+        state.log(LogLevel::Error, "Category could not be saved to the database.");
     }
     saved
 }
@@ -203,7 +203,7 @@ pub fn add_tag(state: &mut AppState, name: String) -> bool {
     state.tags.push(Tag::new(name));
     let saved = crate::storage::persist(state);
     if !saved {
-        state.log(LogLevel::Error, "Tag belum tersimpan ke database.");
+        state.log(LogLevel::Error, "Tag could not be saved to the database.");
     }
     saved
 }
@@ -217,7 +217,7 @@ pub fn rename_category(state: &mut AppState, id: &str, name: String) -> bool {
         category.name = name;
         let saved = crate::storage::persist(state);
         if !saved {
-            state.log(LogLevel::Error, "Perubahan category belum tersimpan ke database.");
+            state.log(LogLevel::Error, "Category changes could not be saved to the database.");
         }
         return saved;
     }
@@ -233,7 +233,7 @@ pub fn rename_tag(state: &mut AppState, id: &str, name: String) -> bool {
         tag.name = name;
         let saved = crate::storage::persist(state);
         if !saved {
-            state.log(LogLevel::Error, "Perubahan tag belum tersimpan ke database.");
+            state.log(LogLevel::Error, "Tag changes could not be saved to the database.");
         }
         return saved;
     }
@@ -264,7 +264,7 @@ pub fn confirm_delete_taxonomy(state: &mut AppState) {
                 if state.filters.category_id.as_deref() == Some(removed.id.as_str()) {
                     state.filters.category_id = draft.replacement_id;
                 }
-                state.log(LogLevel::Warning, format!("Category '{}' dihapus.", removed.name));
+                state.log(LogLevel::Warning, format!("Category '{}' deleted.", removed.name));
             }
         }
         crate::state::TaxonomyDeleteKind::Tag => {
@@ -283,7 +283,7 @@ pub fn confirm_delete_taxonomy(state: &mut AppState) {
                 if state.filters.tag_id.as_deref() == Some(removed.id.as_str()) {
                     state.filters.tag_id = draft.replacement_id;
                 }
-                state.log(LogLevel::Warning, format!("Tag '{}' dihapus.", removed.name));
+                state.log(LogLevel::Warning, format!("Tag '{}' deleted.", removed.name));
             }
         }
     }

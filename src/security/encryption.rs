@@ -19,17 +19,17 @@ pub fn generate_nonce() -> AppResult<[u8; NONCE_LEN]> {
 
 fn fill_random(buf: &mut [u8]) -> AppResult<()> {
     getrandom::fill(buf)
-        .map_err(|err| AppError::Credential(format!("Gagal menghasilkan angka acak: {err}")))
+        .map_err(|err| AppError::Credential(format!("Failed to generate random bytes: {err}")))
 }
 
 pub fn derive_key(master: &str, salt: &[u8]) -> AppResult<[u8; KEY_LEN]> {
     let params = argon2::Params::new(19_456, 2, 1, Some(KEY_LEN))
-        .map_err(|err| AppError::Credential(format!("Parameter Argon2id tidak valid: {err}")))?;
+        .map_err(|err| AppError::Credential(format!("Invalid Argon2id parameters: {err}")))?;
     let argon2 = argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params);
     let mut key = [0u8; KEY_LEN];
     argon2
         .hash_password_into(master.as_bytes(), salt, &mut key)
-        .map_err(|err| AppError::Credential(format!("Derivasi kunci gagal: {err}")))?;
+        .map_err(|err| AppError::Credential(format!("Key derivation failed: {err}")))?;
     Ok(key)
 }
 
@@ -39,11 +39,11 @@ pub fn encrypt(key: &[u8; KEY_LEN], plaintext: &[u8]) -> AppResult<(Vec<u8>, [u8
     use aes_gcm::{Aes256Gcm, Nonce};
 
     let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|err| AppError::Credential(format!("Inisialisasi AES-GCM gagal: {err}")))?;
+        .map_err(|err| AppError::Credential(format!("AES-GCM initialization failed: {err}")))?;
     let nonce = generate_nonce()?;
     let nonce_array: &Nonce<U12> = (&nonce[..])
         .try_into()
-        .map_err(|_| AppError::Credential("Nonce credential tidak valid.".to_string()))?;
+        .map_err(|_| AppError::Credential("Invalid credential nonce.".to_string()))?;
     let ciphertext = cipher
         .encrypt(
             nonce_array,
@@ -52,7 +52,7 @@ pub fn encrypt(key: &[u8; KEY_LEN], plaintext: &[u8]) -> AppResult<(Vec<u8>, [u8
                 aad: b"",
             },
         )
-        .map_err(|_| AppError::Credential("Enkripsi credential gagal.".to_string()))?;
+        .map_err(|_| AppError::Credential("Credential encryption failed.".to_string()))?;
     Ok((ciphertext, nonce))
 }
 
@@ -66,13 +66,13 @@ pub fn decrypt(
     use aes_gcm::{Aes256Gcm, Nonce};
 
     if nonce.len() != NONCE_LEN {
-        return Err(AppError::Credential("Nonce credential tidak valid.".to_string()));
+        return Err(AppError::Credential("Invalid credential nonce.".to_string()));
     }
     let nonce_array: &Nonce<U12> = nonce
         .try_into()
-        .map_err(|_| AppError::Credential("Nonce credential tidak valid.".to_string()))?;
+        .map_err(|_| AppError::Credential("Invalid credential nonce.".to_string()))?;
     let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|err| AppError::Credential(format!("Inisialisasi AES-GCM gagal: {err}")))?;
+        .map_err(|err| AppError::Credential(format!("AES-GCM initialization failed: {err}")))?;
     cipher
         .decrypt(
             nonce_array,
@@ -81,7 +81,7 @@ pub fn decrypt(
                 aad: b"",
             },
         )
-        .map_err(|_| AppError::Credential("Credential terenkripsi rusak.".to_string()))
+        .map_err(|_| AppError::Credential("Encrypted credential is corrupted.".to_string()))
 }
 
 #[cfg(test)]

@@ -23,18 +23,18 @@ fn main() -> domain::errors::AppResult<()> {
         .init();
 
     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/app-icon.png"))
-        .expect("ikon aplikasi valid");
+        .expect("valid application icon");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("RIM Command Runner")
+            .with_title("RSISM Command Runner")
             .with_icon(icon)
-            .with_inner_size([1100.0, 720.0])
-            .with_min_inner_size([800.0, 520.0]),
+            .with_inner_size([1160.0, 740.0])
+            .with_min_inner_size([820.0, 540.0]),
         ..Default::default()
     };
 
     eframe::run_native(
-        "RIM Command Runner",
+        "RSISM Command Runner",
         options,
         Box::new(|cc| Ok(Box::new(RimApp::new(cc)))),
     )

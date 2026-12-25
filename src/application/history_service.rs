@@ -9,7 +9,7 @@ pub const DEFAULT_RETENTION: usize = 500;
 #[allow(dead_code)]
 pub fn open_history(state: &mut AppState) {
     if let Err(err) = reload_history(state) {
-        state.log(LogLevel::Error, format!("Gagal memuat history: {err}"));
+        state.log(LogLevel::Error, format!("Failed to load history: {err}"));
     }
     state.history_open = true;
 }
@@ -43,7 +43,7 @@ pub fn select_execution(state: &mut AppState, execution_id: String) {
     };
     match execution_repository::list_items(conn, &execution_id) {
         Ok(items) => state.history_items = items,
-        Err(err) => state.log(LogLevel::Error, format!("Gagal memuat detail execution: {err}")),
+        Err(err) => state.log(LogLevel::Error, format!("Failed to load execution details: {err}")),
     }
 }
 
@@ -87,12 +87,12 @@ pub fn prune_now(state: &mut AppState) {
     match apply_retention(conn, DEFAULT_RETENTION) {
         Ok(removed) => {
             if let Err(err) = reload_history(state) {
-                state.log(LogLevel::Error, format!("Gagal memuat ulang history: {err}"));
+                state.log(LogLevel::Error, format!("Failed to reload history: {err}"));
             } else {
-                state.log(LogLevel::Info, format!("Retention history: {removed} execution lama dihapus (maksimal {DEFAULT_RETENTION})."));
+                state.log(LogLevel::Info, format!("History retention: {removed} old execution(s) removed (max {DEFAULT_RETENTION})."));
             }
         }
-        Err(err) => state.log(LogLevel::Error, format!("Gagal membersihkan history lama: {err}")),
+        Err(err) => state.log(LogLevel::Error, format!("Failed to prune old history: {err}")),
     }
 }
 

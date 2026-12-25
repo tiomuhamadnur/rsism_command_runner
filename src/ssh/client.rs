@@ -46,7 +46,7 @@ fn observed_key(observed: &Arc<Mutex<Option<HostKeyInfo>>>) -> AppResult<HostKey
         .ok()
         .and_then(|guard| guard.clone())
         .ok_or_else(|| {
-            AppError::Ssh("Tidak dapat membaca host key dari server SSH.".to_string())
+            AppError::Ssh("Unable to read host key from SSH server.".to_string())
         })
 }
 
@@ -55,12 +55,12 @@ fn connect_error(host: &str, port: u16, err: RusshError) -> AppError {
     let lower = text.to_lowercase();
     if lower.contains("refused") || lower.contains("unreachable") || lower.contains("not found") {
         AppError::Ssh(format!(
-            "Server {host}:{port} tidak dapat dijangkau ({text})."
+            "Server {host}:{port} is unreachable ({text})."
         ))
     } else if lower.contains("host key") || lower.contains("server key") {
-        AppError::Ssh(format!("Verifikasi host key gagal untuk {host}:{port}: {text}"))
+        AppError::Ssh(format!("Host key verification failed for {host}:{port}: {text}"))
     } else {
-        AppError::Ssh(format!("Gagal terhubung ke {host}:{port}: {text}"))
+        AppError::Ssh(format!("Failed to connect to {host}:{port}: {text}"))
     }
 }
 
@@ -103,7 +103,7 @@ pub async fn read_host_key_with_timeout(
         }
         Err(_) => {
             return Err(AppError::Ssh(format!(
-                "Connection timeout ke {host}:{port} (>{} detik).",
+                "Connection timeout to {host}:{port} (>{} seconds).",
                 timeout.as_secs()
             )));
         }
@@ -142,7 +142,7 @@ async fn connect_authenticated(
                 && info.fingerprint != expected_fingerprint
             {
                 return Err(AppError::Ssh(format!(
-                    "Host key berubah untuk {host}:{port}. Diharapkan {expected_fingerprint}, diterima {}. Koneksi ditolak.",
+                    "Host key changed for {host}:{port}. Expected {expected_fingerprint}, received {}. Connection rejected.",
                     info.fingerprint
                 )));
             }
@@ -150,7 +150,7 @@ async fn connect_authenticated(
         }
         Err(_) => {
             return Err(AppError::Ssh(format!(
-                "Connection timeout ke {host}:{port} (>{} detik).",
+                "Connection timeout to {host}:{port} (>{} seconds).",
                 CONNECT_TIMEOUT.as_secs()
             )));
         }
@@ -169,7 +169,7 @@ async fn connect_authenticated(
                 .disconnect(Disconnect::ByApplication, "auth failed", "en")
                 .await;
             return Err(AppError::Ssh(format!(
-                "Autentikasi password gagal untuk {username}@{host}:{port}."
+                "Password authentication failed for {username}@{host}:{port}."
             )));
         }
         Ok(Err(err)) => {
@@ -177,7 +177,7 @@ async fn connect_authenticated(
                 .disconnect(Disconnect::ByApplication, "auth error", "en")
                 .await;
             return Err(AppError::Ssh(format!(
-                "Autentikasi gagal untuk {username}@{host}:{port}: {err}"
+                "Authentication failed for {username}@{host}:{port}: {err}"
             )));
         }
         Err(_) => {
@@ -185,7 +185,7 @@ async fn connect_authenticated(
                 .disconnect(Disconnect::ByApplication, "auth timeout", "en")
                 .await;
             return Err(AppError::Ssh(format!(
-                "Authentication timeout untuk {username}@{host}:{port} (>{} detik).",
+                "Authentication timeout for {username}@{host}:{port} (>{} seconds).",
                 AUTH_TIMEOUT.as_secs()
             )));
         }
@@ -208,7 +208,7 @@ pub async fn test_connection(
                 .disconnect(Disconnect::ByApplication, "session failed", "en")
                 .await;
             return Err(AppError::Ssh(format!(
-                "Gagal membuka SSH session untuk {username}@{host}:{port}: {err}"
+                "Failed to open SSH session for {username}@{host}:{port}: {err}"
             )));
         }
         Err(_) => {
@@ -216,7 +216,7 @@ pub async fn test_connection(
                 .disconnect(Disconnect::ByApplication, "session timeout", "en")
                 .await;
             return Err(AppError::Ssh(format!(
-                "Timeout membuka SSH session untuk {username}@{host}:{port}."
+                "Timeout opening SSH session for {username}@{host}:{port}."
             )));
         }
     };
@@ -278,18 +278,18 @@ pub async fn execute_command(
         Ok(Ok(channel)) => channel,
         Ok(Err(err)) => {
             let _ = handle.disconnect(Disconnect::ByApplication, "session failed", "en").await;
-            return Err(AppError::Ssh(format!("Gagal membuka SSH session untuk {username}@{host}:{port}: {err}")));
+            return Err(AppError::Ssh(format!("Failed to open SSH session for {username}@{host}:{port}: {err}")));
         }
         Err(_) => {
             let _ = handle.disconnect(Disconnect::ByApplication, "session timeout", "en").await;
-            return Err(AppError::Ssh(format!("Timeout membuka SSH session untuk {username}@{host}:{port}.")));
+            return Err(AppError::Ssh(format!("Timeout opening SSH session for {username}@{host}:{port}.")));
         }
     };
 
     if let Err(err) = channel.exec(true, command.as_bytes().to_vec()).await {
         let _ = channel.close().await;
         let _ = handle.disconnect(Disconnect::ByApplication, "exec failed", "en").await;
-        return Err(AppError::Ssh(format!("Gagal menjalankan command: {err}")));
+        return Err(AppError::Ssh(format!("Failed to execute command: {err}")));
     }
 
     let started = std::time::Instant::now();
@@ -392,7 +392,7 @@ pub fn validate_connection_input(host: &str, port: u16, username: &str) -> AppRe
         return Err(AppError::Ssh("Host / IP wajib diisi.".to_string()));
     }
     if port == 0 {
-        return Err(AppError::Ssh("Port SSH tidak valid.".to_string()));
+        return Err(AppError::Ssh("Invalid SSH port.".to_string()));
     }
     if username.trim().is_empty() {
         return Err(AppError::Ssh("Username wajib diisi.".to_string()));
@@ -553,7 +553,7 @@ mod tests {
             .err()
             .unwrap()
             .user_message();
-        assert!(bad_pass.contains("Autentikasi password gagal"));
+        assert!(bad_pass.contains("Password authentication failed"));
         assert!(!bad_pass.contains("WRONG_PASSWORD_XYZ"));
 
         let wrong_key = test_connection("127.0.0.1", port, "ops", "secret", "SHA256:WRONG")
@@ -561,7 +561,7 @@ mod tests {
             .err()
             .unwrap()
             .user_message();
-        assert!(wrong_key.contains("Host key berubah"));
+        assert!(wrong_key.contains("Host key changed"));
         assert!(wrong_key.contains(&expected));
 
         let mismatch = read_host_key("127.0.0.1", port, Some("SHA256:WRONG"))
@@ -614,8 +614,8 @@ mod tests {
             .err()
             .unwrap()
             .user_message();
-        assert!(err.contains("Gagal membuka SSH session"));
-        assert!(!err.contains("berhasil"));
+        assert!(err.contains("Failed to open SSH session"));
+        assert!(!err.contains("succeeded"));
         server.abort();
     }
 

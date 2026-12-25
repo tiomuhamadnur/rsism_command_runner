@@ -52,7 +52,7 @@ pub fn evidence_for_execution(
     let record = execution_repository::list_executions(conn)?
         .into_iter()
         .find(|r| r.id == execution_id)
-        .ok_or_else(|| AppError::Config("Execution tidak ditemukan di database.".to_string()))?;
+        .ok_or_else(|| AppError::Config("Execution not found in database.".to_string()))?;
     let items = execution_repository::list_items(conn, execution_id)?;
     let default_name = suggest_evidence_filename(&record.server_name_snapshot);
     Ok((default_name, render_evidence(&record, &items)))
@@ -60,13 +60,13 @@ pub fn evidence_for_execution(
 
 pub fn request_evidence_export(state: &mut AppState, execution_id: &str) {
     let Some(conn) = state.db.as_ref() else {
-        state.log(LogLevel::Error, "Database tidak tersedia untuk ekspor evidence.");
+        state.log(LogLevel::Error, "Database is not available for evidence export.");
         return;
     };
     let (default_name, content) = match evidence_for_execution(conn, execution_id) {
         Ok(result) => result,
         Err(err) => {
-            state.log(LogLevel::Error, format!("Gagal menyusun evidence: {err}"));
+            state.log(LogLevel::Error, format!("Failed to build evidence: {err}"));
             return;
         }
     };
@@ -88,8 +88,8 @@ pub fn request_evidence_export(state: &mut AppState, execution_id: &str) {
         });
     } else {
         match save_text(&path, &content) {
-            Ok(()) => state.log(LogLevel::Success, format!("Evidence disimpan: {}", path.display())),
-            Err(err) => state.log(LogLevel::Error, format!("Gagal menyimpan evidence: {err}")),
+            Ok(()) => state.log(LogLevel::Success, format!("Evidence saved: {}", path.display())),
+            Err(err) => state.log(LogLevel::Error, format!("Failed to save evidence: {err}")),
         }
     }
 }

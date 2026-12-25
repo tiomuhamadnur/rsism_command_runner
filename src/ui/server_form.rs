@@ -1,24 +1,25 @@
 use crate::application::{connection_service, server_service, vault_service};
 use crate::state::{AppState, ServerFormMode};
-use crate::ui::{P, h_rule, modal_frame, primary_button, secondary_button};
+use crate::ui::{h_rule, modal_frame, p, primary_button, secondary_button};
 use egui::{Color32, Layout, RichText};
 
 pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
     let Some(draft) = state.server_draft.clone() else {
         return;
     };
+    let pal = p(ctx);
     egui::Modal::new(egui::Id::unique("server_form_modal"))
-        .frame(modal_frame())
+        .frame(modal_frame(ctx))
         .backdrop_color(Color32::from_black_alpha(75))
         .show(ctx, |ui| {
             ui.set_max_width(480.0);
             ui.heading(
                 RichText::new(match draft.mode {
-                    ServerFormMode::Create => "Tambah Server",
+                    ServerFormMode::Create => "Add Server",
                     ServerFormMode::Edit => "Edit Server",
                 })
                 .size(16.0)
-                .color(P.text),
+                .color(pal.text),
             );
             ui.add_space(4.0);
             h_rule(ui);
@@ -33,7 +34,7 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                 .num_columns(2)
                 .spacing([12.0, 10.0])
                 .show(ui, |ui| {
-                    ui.label(RichText::new("Nama Server *").strong());
+                    ui.label(RichText::new("Server Name *").strong());
                     ui.add(
                         egui::TextEdit::singleline(&mut next.name)
                             .hint_text("RHEL-01")
@@ -61,20 +62,20 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                     );
                     ui.end_row();
 
-                    ui.label(RichText::new("Password SSH").strong());
+                    ui.label(RichText::new("SSH Password").strong());
                     ui.horizontal(|ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut next.password)
                                 .password(!next.show_password)
                                 .hint_text(if draft.mode == ServerFormMode::Edit {
-                                    "Kosongkan jika tetap"
+                                    "Leave blank to keep"
                                 } else {
-                                    "Password SSH"
+                                    "SSH password"
                                 })
-                                .desired_width(210.0),
+                                .desired_width(205.0),
                         );
                         if ui
-                            .button(if next.show_password { "Sembunyi" } else { "Lihat" })
+                            .button(if next.show_password { "Hide" } else { "Show" })
                             .clicked()
                         {
                             next.show_password = !next.show_password;
@@ -82,8 +83,8 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                         if draft.mode == ServerFormMode::Edit
                             && state.vault.is_unlocked()
                             && ui
-                                .button("Dari Vault")
-                                .on_hover_text("Dekripsi password tersimpan untuk server ini")
+                                .button("From Vault")
+                                .on_hover_text("Decrypt saved password for this server")
                                 .clicked()
                         {
                             state.server_draft = Some(next.clone());
@@ -99,14 +100,14 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
                             next.host.trim(),
                             next.port.trim().parse::<u16>().unwrap_or(22),
                         )
-                        .unwrap_or_else(|| "Belum diverifikasi".to_string());
+                        .unwrap_or_else(|| "Not verified yet".to_string());
                         ui.label("Host Key");
-                        ui.label(RichText::new(hk).size(11.0).monospace().color(P.text_muted));
+                        ui.label(RichText::new(hk).size(11.0).monospace().color(pal.text_muted));
                         ui.end_row();
                     }
 
-                    ui.label(RichText::new("Aktif").strong());
-                    ui.checkbox(&mut next.enabled, "Server aktif untuk eksekusi");
+                    ui.label(RichText::new("Enabled").strong());
+                    ui.checkbox(&mut next.enabled, "Server enabled for execution");
                     ui.end_row();
                 });
 
@@ -116,26 +117,26 @@ pub fn show_modal(ctx: &egui::Context, state: &mut AppState) {
 
             if let Some(error) = &next.error {
                 ui.add_space(6.0);
-                ui.label(RichText::new(error).color(P.danger).strong());
+                ui.label(RichText::new(error).color(pal.danger).strong());
             }
             ui.add_space(6.0);
             ui.label(
                 RichText::new(
-                    "Password dienkripsi AES-256-GCM (kunci Argon2id dari master password); tidak disimpan plaintext.",
+                    "Passwords are encrypted with AES-256-GCM (Argon2id key derived from master password) and never stored in plaintext.",
                 )
                 .size(11.0)
-                .color(P.text_muted),
+                .color(pal.text_muted),
             );
 
             ui.add_space(10.0);
             h_rule(ui);
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                if ui.add(secondary_button("Batal")).clicked() {
+                if ui.add(secondary_button(ctx, "Cancel")).clicked() {
                     cancelled = true;
                 }
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.add(primary_button("Simpan Server")).clicked() {
+                    if ui.add(primary_button(ctx, "Save Server")).clicked() {
                         submit = true;
                     }
                 });

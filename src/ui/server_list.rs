@@ -3,29 +3,39 @@ use crate::domain::server::ConnectionStatus;
 use crate::security::credential_store;
 use crate::state::AppState;
 use crate::ui::{
-    P, badge, compact_button, compact_danger_button, h_rule, primary_button, status_dot,
-    table_frame,
+    badge, compact_button, compact_danger_button, draw_check_icon, h_rule, p, primary_button,
+    status_dot, table_frame,
 };
-use egui::{Color32, CornerRadius, Frame, Layout, RichText, Stroke};
+use egui::{CornerRadius, Frame, Layout, RichText, Stroke};
 
 pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
     let busy = state.is_busy();
     let checked_count = state.selected_servers().len();
     let total_count = state.servers.len();
 
     // Header
     ui.horizontal(|ui| {
-        ui.label(RichText::new("SERVERS").size(12.0).strong().color(P.text));
+        ui.label(RichText::new("SERVERS").size(12.0).strong().color(pal.text));
         badge(
             ui,
             &format!("{checked_count}/{total_count}"),
-            if checked_count > 0 { P.accent } else { P.text_muted },
-            if checked_count > 0 { P.accent_soft } else { P.surface_alt },
+            if checked_count > 0 {
+                pal.accent
+            } else {
+                pal.text_muted
+            },
+            if checked_count > 0 {
+                pal.accent_soft
+            } else {
+                pal.surface_alt
+            },
         );
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .add_enabled(!busy, primary_button("+ Server"))
-                .on_hover_text("Tambah konfigurasi server SSH baru")
+                .add_enabled(!busy, primary_button(&ctx, "+ Server"))
+                .on_hover_text("Add a new SSH server configuration")
                 .clicked()
             {
                 server_service::start_create_server(state);
@@ -37,7 +47,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     // Search
     ui.add(
         egui::TextEdit::singleline(&mut state.server_search)
-            .hint_text("Cari nama / IP / user...")
+            .hint_text("Search name / IP / user...")
             .desired_width(ui.available_width()),
     );
 
@@ -45,21 +55,24 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     // Bulk select row
     ui.horizontal_wrapped(|ui| {
         if ui
-            .add_enabled(!busy && !state.servers.is_empty(), compact_button("Pilih Semua"))
+            .add_enabled(
+                !busy && !state.servers.is_empty(),
+                compact_button(&ctx, "Select All"),
+            )
             .clicked()
         {
             server_service::set_visible_servers_checked(state, true);
         }
         if ui
-            .add_enabled(!busy && checked_count > 0, compact_button("Kosongkan"))
+            .add_enabled(!busy && checked_count > 0, compact_button(&ctx, "Clear"))
             .clicked()
         {
             server_service::set_visible_servers_checked(state, false);
         }
         let can_test = connection_service::can_test_connection(state);
         if ui
-            .add_enabled(can_test, compact_button("Test"))
-            .on_hover_text("Uji koneksi SSH & host key server yang dipilih")
+            .add_enabled(can_test, compact_button(&ctx, "Test"))
+            .on_hover_text("Test SSH connection & host key for selected server(s)")
             .clicked()
         {
             connection_service::request_test_connection(state);
@@ -75,18 +88,28 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
         state.visible_servers().into_iter().cloned().collect();
     let focused_id = state.selected_server_id.clone();
 
-    table_frame().show(ui, |ui| {
+    table_frame(&ctx).show(ui, |ui| {
         // Table Header
         Frame::NONE
-            .fill(P.table_header)
+            .fill(pal.table_header)
             .inner_margin(egui::Margin::symmetric(8, 5))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("✓").size(11.0).strong().color(P.text_muted));
+                    draw_check_icon(ui, 13.0, pal.text_muted);
                     ui.add_space(8.0);
-                    ui.label(RichText::new("Server / Host").size(11.0).strong().color(P.text_muted));
+                    ui.label(
+                        RichText::new("Server / Host")
+                            .size(11.0)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                     ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Status").size(11.0).strong().color(P.text_muted));
+                        ui.label(
+                            RichText::new("Status")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        );
                     });
                 });
             });
@@ -102,12 +125,12 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                     ui.vertical_centered(|ui| {
                         ui.label(
                             RichText::new(if state.servers.is_empty() {
-                                "Belum ada server."
+                                "No servers yet."
                             } else {
-                                "Tidak ada server cocok."
+                                "No matching servers."
                             })
                             .size(12.0)
-                            .color(P.text_muted),
+                            .color(pal.text_muted),
                         );
                     });
                     ui.add_space(16.0);
@@ -117,11 +140,11 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                 for (idx, server) in visible.iter().enumerate() {
                     let is_focused = focused_id.as_deref() == Some(server.id.as_str());
                     let bg = if server.selected {
-                        P.row_selected
+                        pal.row_selected
                     } else if is_focused {
-                        P.surface_alt
+                        pal.surface_alt
                     } else {
-                        P.surface
+                        pal.surface
                     };
 
                     let row_frame = Frame::NONE
@@ -150,16 +173,20 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                                                 .size(12.5)
                                                 .strong()
                                                 .color(if server.enabled {
-                                                    if server.selected { P.accent } else { P.text }
+                                                    if server.selected {
+                                                        pal.accent
+                                                    } else {
+                                                        pal.text
+                                                    }
                                                 } else {
-                                                    P.text_muted
+                                                    pal.text_muted
                                                 }),
                                         );
                                         if !server.enabled {
                                             ui.label(
                                                 RichText::new("Off")
                                                     .size(10.0)
-                                                    .color(P.text_muted),
+                                                    .color(pal.text_muted),
                                             );
                                         }
                                     });
@@ -170,17 +197,17 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                                         ))
                                         .size(10.5)
                                         .monospace()
-                                        .color(P.text_muted),
+                                        .color(pal.text_muted),
                                     );
                                 });
 
                                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                                     let (dot_color, tip) = match server.connection_status {
-                                        ConnectionStatus::Online => (P.success, "Online"),
-                                        ConnectionStatus::Offline => (P.danger, "Offline"),
-                                        ConnectionStatus::Error => (P.warning, "Error"),
+                                        ConnectionStatus::Online => (pal.success, "Online"),
+                                        ConnectionStatus::Offline => (pal.danger, "Offline"),
+                                        ConnectionStatus::Error => (pal.warning, "Error"),
                                         ConnectionStatus::Unknown => {
-                                            (P.border_strong, "Belum diuji")
+                                            (pal.border_strong, "Not tested yet")
                                         }
                                     };
                                     status_dot(ui, dot_color, tip);
@@ -198,7 +225,7 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
                         ui.painter().rect_stroke(
                             row_frame.response.rect,
                             CornerRadius::same(0),
-                            Stroke::new(1.0, P.accent.linear_multiply(0.45)),
+                            Stroke::new(1.0, pal.accent.linear_multiply(0.45)),
                             egui::StrokeKind::Inside,
                         );
                     }
@@ -216,16 +243,16 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
     ui.add_space(6.0);
     // Compact selected server inspector + actions
     Frame::NONE
-        .fill(P.surface_alt)
-        .stroke(Stroke::new(1.0, P.border))
+        .fill(pal.surface_alt)
+        .stroke(Stroke::new(1.0, pal.border))
         .corner_radius(CornerRadius::same(6))
         .inner_margin(8.0)
         .show(ui, |ui| {
             let Some(active) = state.selected_server().cloned() else {
                 ui.label(
-                    RichText::new("Pilih server untuk melihat aksi.")
+                    RichText::new("Select a server to view actions.")
                         .size(11.0)
-                        .color(P.text_muted),
+                        .color(pal.text_muted),
                 );
                 return;
             };
@@ -240,44 +267,51 @@ pub fn show(ui: &mut egui::Ui, state: &mut AppState) {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&active.name).strong().size(12.0));
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                    let color_hk = if has_hk { P.success } else { P.warning };
-                    let color_pw = if has_pw { P.success } else { P.danger };
+                    let color_hk = if has_hk { pal.success } else { pal.warning };
+                    let color_pw = if has_pw { pal.success } else { pal.danger };
                     status_dot(
                         ui,
                         color_hk,
-                        if has_hk { "Host key terverifikasi" } else { "Host key belum diverifikasi" },
+                        if has_hk {
+                            "Host key verified"
+                        } else {
+                            "Host key not verified"
+                        },
                     );
-                    ui.label(RichText::new("HK").size(10.0).color(P.text_muted));
+                    ui.label(RichText::new("HK").size(10.0).color(pal.text_muted));
                     status_dot(
                         ui,
                         color_pw,
-                        if has_pw { "Password tersimpan" } else { "Password belum diisi" },
+                        if has_pw {
+                            "Password saved"
+                        } else {
+                            "Password not set"
+                        },
                     );
-                    ui.label(RichText::new("PW").size(10.0).color(P.text_muted));
+                    ui.label(RichText::new("PW").size(10.0).color(pal.text_muted));
                 });
             });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if ui.add_enabled(!busy, compact_button("Edit")).clicked() {
+                if ui.add_enabled(!busy, compact_button(&ctx, "Edit")).clicked() {
                     server_service::start_edit_server(state);
                 }
                 if ui
-                    .add_enabled(!busy && state.vault.is_unlocked(), compact_button("Test"))
-                    .on_hover_text("Uji koneksi server ini saja")
+                    .add_enabled(!busy && state.vault.is_unlocked(), compact_button(&ctx, "Test"))
+                    .on_hover_text("Test connection for this server only")
                     .clicked()
                 {
                     connection_service::request_test_servers(state, std::slice::from_ref(&active.id));
                 }
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .add_enabled(!busy, compact_danger_button("Hapus"))
-                        .on_hover_text("Hapus server beserta command khusus server ini")
+                        .add_enabled(!busy, compact_danger_button(&ctx, "Delete"))
+                        .on_hover_text("Delete this server and its server-specific commands")
                         .clicked()
                     {
                         server_service::request_delete_server(state);
                     }
                 });
             });
-            let _ = Color32::TRANSPARENT;
         });
 }

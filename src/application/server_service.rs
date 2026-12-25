@@ -13,18 +13,18 @@ pub fn save_server_draft(state: &mut AppState) -> bool {
     let port = draft.port.trim().parse::<u16>().unwrap_or(0);
 
     let error = if name.is_empty() {
-        Some("Nama server wajib diisi.".to_string())
+        Some("Server name is required.".to_string())
     } else if host.is_empty() {
-        Some("Host / IP wajib diisi.".to_string())
+        Some("Host / IP is required.".to_string())
     } else if port == 0 {
-        Some("Port harus angka antara 1 - 65535.".to_string())
+        Some("Port must be a number between 1 and 65535.".to_string())
     } else if username.is_empty() {
-        Some("Username wajib diisi.".to_string())
+        Some("Username is required.".to_string())
     } else if state.servers.iter().any(|s| {
         s.name.eq_ignore_ascii_case(&name)
             && draft.editing_id.as_deref() != Some(s.id.as_str())
     }) {
-        Some("Nama server sudah digunakan.".to_string())
+        Some("Server name is already in use.".to_string())
     } else {
         None
     };
@@ -44,7 +44,7 @@ pub fn save_server_draft(state: &mut AppState) -> bool {
             server.connection_status = ConnectionStatus::Unknown;
             state.servers.push(server.clone());
             state.selected_server_id = Some(server.id.clone());
-            state.log(LogLevel::Info, format!("Server '{}' ditambahkan.", server.name));
+            state.log(LogLevel::Info, format!("Server '{}' added.", server.name));
         }
         crate::state::ServerFormMode::Edit => {
             if let Some(server) = state
@@ -62,7 +62,7 @@ pub fn save_server_draft(state: &mut AppState) -> bool {
                 server.enabled = draft.enabled;
                 server.connection_status = ConnectionStatus::Unknown;
                 let updated_name = server.name.clone();
-                state.log(LogLevel::Info, format!("Server '{updated_name}' diperbarui."));
+                state.log(LogLevel::Info, format!("Server '{updated_name}' updated."));
             }
         }
     }
@@ -77,7 +77,7 @@ pub fn save_server_draft(state: &mut AppState) -> bool {
             zeroize::Zeroize::zeroize(&mut server.password);
         }
     } else {
-        state.log(LogLevel::Error, "Perubahan server belum tersimpan ke database.");
+        state.log(LogLevel::Error, "Server changes could not be saved to the database.");
     }
     saved
 }
@@ -128,7 +128,7 @@ pub fn delete_server(state: &mut AppState, server_id: &str) {
     state.log(
         LogLevel::Warning,
         format!(
-            "Server '{}' dan {} command terkait dihapus.",
+            "Server '{}' and {} associated command(s) deleted.",
             removed.name, removed_commands
         ),
     );

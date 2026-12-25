@@ -8,20 +8,21 @@ pub struct RimApp {
 
 impl RimApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        crate::ui::apply_style(&cc.egui_ctx);
         let state = match AppState::open_and_load() {
             Ok(state) => state,
             Err(err) => {
-                tracing::error!("Gagal membuka database: {err}");
+                tracing::error!("Failed to open database: {err}");
                 let mut state = AppState::new();
-                state.vault = crate::state::VaultState::Error(format!("Gagal membuka database: {err}"));
+                state.vault =
+                    crate::state::VaultState::Error(format!("Failed to open database: {err}"));
                 state.log(
                     crate::domain::execution::LogLevel::Error,
-                    format!("Gagal membuka database: {err}"),
+                    format!("Failed to open database: {err}"),
                 );
                 state
             }
         };
+        crate::ui::apply_style(&cc.egui_ctx, state.dark_mode);
         Self { state }
     }
 
@@ -43,6 +44,8 @@ impl RimApp {
             self.state.taxonomy_open = false;
         } else if self.state.history_open {
             history_service::close_history(&mut self.state);
+        } else if self.state.console_expanded {
+            self.state.console_expanded = false;
         } else if self.state.tab != crate::state::AppTab::Run {
             self.state.tab = crate::state::AppTab::Run;
         }
@@ -65,11 +68,15 @@ impl eframe::App for RimApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        crate::ui::apply_style(&ctx, self.state.dark_mode);
+        if !self.state.vault.is_unlocked() {
+            crate::ui::vault::show_screen(ui, &mut self.state);
+            return;
+        }
         crate::ui::layout::show(&mut self.state, ui);
         crate::ui::server_form::show_modal(&ctx, &mut self.state);
         crate::ui::command_form::show_modal(&ctx, &mut self.state);
         crate::ui::confirmation::show_modal(&ctx, &mut self.state);
-        crate::ui::vault::show_modal(&ctx, &mut self.state);
         crate::ui::host_key::show_modal(&ctx, &mut self.state);
     }
 }

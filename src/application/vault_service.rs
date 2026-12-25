@@ -14,15 +14,15 @@ pub fn submit_vault_draft(state: &mut AppState) -> bool {
 
 pub fn setup_master(state: &mut AppState, master: &str, confirm: &str) -> bool {
     if master.len() < 8 {
-        state.vault_draft.error = Some("Master password minimal 8 karakter.".to_string());
+        state.vault_draft.error = Some("Master password must be at least 8 characters.".to_string());
         return false;
     }
     if master != confirm {
-        state.vault_draft.error = Some("Konfirmasi master password tidak cocok.".to_string());
+        state.vault_draft.error = Some("Master password confirmation does not match.".to_string());
         return false;
     }
     let Some(conn) = state.db.as_ref() else {
-        state.vault_draft.error = Some("Database belum tersedia.".to_string());
+        state.vault_draft.error = Some("Database is not available.".to_string());
         return false;
     };
     match credential_store::setup(conn, master) {
@@ -32,7 +32,7 @@ pub fn setup_master(state: &mut AppState, master: &str, confirm: &str) -> bool {
             crate::storage::persist(state);
             state.log(
                 LogLevel::Success,
-                "Master password dibuat; credential store aktif.",
+                "Master password created; credential vault unlocked.",
             );
             true
         }
@@ -45,7 +45,7 @@ pub fn setup_master(state: &mut AppState, master: &str, confirm: &str) -> bool {
 
 pub fn unlock_vault(state: &mut AppState, master: &str) -> bool {
     let Some(conn) = state.db.as_ref() else {
-        state.vault_draft.error = Some("Database belum tersedia.".to_string());
+        state.vault_draft.error = Some("Database is not available.".to_string());
         return false;
     };
     match credential_store::unlock(conn, master) {
@@ -53,7 +53,7 @@ pub fn unlock_vault(state: &mut AppState, master: &str) -> bool {
             state.vault = VaultState::Unlocked(store);
             state.vault_draft = VaultDraft::default();
             crate::storage::persist(state);
-            state.log(LogLevel::Success, "Vault credential dibuka.");
+            state.log(LogLevel::Success, "Credential vault unlocked.");
             true
         }
         Err(err) => {
@@ -83,11 +83,11 @@ pub fn reveal_server_password(state: &mut AppState) {
                 draft.show_password = true;
                 draft.error = None;
             }
-            state.log(LogLevel::Info, format!("Credential '{}' dibaca dari vault.", name));
+            state.log(LogLevel::Info, format!("Credential for '{}' loaded from vault.", name));
         }
         Ok(None) => {
             if let Some(draft) = state.server_draft.as_mut() {
-                draft.error = Some("Server ini belum memiliki password tersimpan.".to_string());
+                draft.error = Some("No password is saved for this server yet.".to_string());
             }
         }
         Err(err) => {
@@ -142,7 +142,7 @@ mod tests {
         assert!(!submit_vault_draft(&mut state));
         assert_eq!(
             state.vault_draft.error.as_deref(),
-            Some("Master password salah.")
+            Some("Incorrect master password.")
         );
         state.vault_draft.master = "master-password".into();
         assert!(submit_vault_draft(&mut state));

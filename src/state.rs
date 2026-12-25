@@ -64,6 +64,7 @@ impl VaultState {
 pub struct VaultDraft {
     pub master: String,
     pub confirm: String,
+    pub show_password: bool,
     pub error: Option<String>,
 }
 
@@ -107,12 +108,12 @@ impl ServerJobState {
     #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
-            Self::Queued => "Antre",
-            Self::Running => "Berjalan",
-            Self::Success => "Sukses",
-            Self::Partial => "Sebagian",
-            Self::Failed => "Gagal",
-            Self::Cancelled => "Batal",
+            Self::Queued => "Queued",
+            Self::Running => "Running",
+            Self::Success => "Success",
+            Self::Partial => "Partial",
+            Self::Failed => "Failed",
+            Self::Cancelled => "Cancelled",
         }
     }
 
@@ -378,6 +379,7 @@ pub struct TaxonomyDeleteDraft {
 
 pub struct AppState {
     pub tab: AppTab,
+    pub dark_mode: bool,
     pub status: AppStatus,
     pub active_execution: Option<ActiveExecution>,
     pub last_batch_jobs: Vec<ServerJobProgress>,
@@ -423,6 +425,7 @@ impl AppState {
     pub fn empty() -> Self {
         Self {
             tab: AppTab::Run,
+            dark_mode: false,
             status: AppStatus::Ready,
             active_execution: None,
             last_batch_jobs: Vec::new(),
@@ -467,13 +470,24 @@ impl AppState {
     pub fn new() -> Self {
         let mut state = Self::empty();
         state.seed_demo_data();
-        state.log(LogLevel::Info, "RIM Command Runner siap (mode fallback memori tanpa database).");
+        state.log(
+            LogLevel::Info,
+            "RSISM Command Runner ready (in-memory fallback mode without database).",
+        );
         state
     }
 
     pub fn open_and_load() -> AppResult<Self> {
         let conn = crate::storage::database::open_database()?;
         crate::storage::load_state(conn)
+    }
+
+    pub fn toggle_theme(&mut self) {
+        self.dark_mode = !self.dark_mode;
+        if let Some(conn) = self.db.as_ref() {
+            let val = if self.dark_mode { "dark" } else { "light" };
+            let _ = crate::storage::database::set_setting(conn, "theme", val);
+        }
     }
 
     pub fn lock_vault(&mut self) {
@@ -493,7 +507,7 @@ impl AppState {
         if matches!(self.status, AppStatus::Connecting | AppStatus::Authenticating) {
             self.status = AppStatus::Ready;
         }
-        self.log(LogLevel::Info, "Vault credential dikunci.");
+        self.log(LogLevel::Info, "Credential vault locked.");
     }
 
     pub fn decrypt_server_password(&self, server_id: &str) -> AppResult<Option<String>> {
@@ -502,16 +516,16 @@ impl AppState {
         };
         let Some(store) = self.vault.store() else {
             return Err(crate::domain::errors::AppError::Credential(
-                "Vault credential terkunci.".to_string(),
+                "Credential vault is locked.".to_string(),
             ));
         };
         store.decrypt_for_server(conn, server_id)
     }
 
     pub(crate) fn seed_demo_data(&mut self) {
-        let cat_service = Category::new("Service Management".into(), "Operasional service".into(), 0);
-        let cat_monitoring = Category::new("Monitoring".into(), "Pemeriksaan status".into(), 1);
-        let cat_system = Category::new("System".into(), "Pemeriksaan sistem".into(), 2);
+        let cat_service = Category::new("Service Management".into(), "Service operations".into(), 0);
+        let cat_monitoring = Category::new("Monitoring".into(), "Status checks".into(), 1);
+        let cat_system = Category::new("System".into(), "System inspection".into(), 2);
         let cat_ids = (
             cat_service.id.clone(),
             cat_monitoring.id.clone(),
@@ -555,7 +569,7 @@ impl AppState {
             Command::new(
                 None,
                 "Check Disk Usage".into(),
-                "Pemeriksaan ruang disk (semua server)".into(),
+                "Check filesystem usage (all servers)".into(),
                 "df -h".into(),
                 30,
                 0,
@@ -566,7 +580,7 @@ impl AppState {
             Command::new(
                 None,
                 "Check Uptime".into(),
-                "Pemeriksaan uptime & load server".into(),
+                "Check server uptime and load average".into(),
                 "uptime".into(),
                 30,
                 1,
@@ -577,7 +591,7 @@ impl AppState {
             Command::new(
                 Some(s1.clone()),
                 "Restart Zabbix Agent".into(),
-                "Restart agent monitoring".into(),
+                "Restart monitoring agent service".into(),
                 "sudo systemctl restart zabbix-agent".into(),
                 60,
                 2,
@@ -588,7 +602,7 @@ impl AppState {
             Command::new(
                 Some(s1.clone()),
                 "Check Zabbix Agent".into(),
-                "Verifikasi status service".into(),
+                "Verify monitoring service status".into(),
                 "systemctl is-active zabbix-agent".into(),
                 30,
                 3,
@@ -599,7 +613,7 @@ impl AppState {
             Command::new(
                 Some(s1),
                 "Maintenance Snapshot".into(),
-                "Command nonaktif contoh".into(),
+                "Sample disabled command".into(),
                 "uname -a".into(),
                 30,
                 4,
@@ -610,7 +624,7 @@ impl AppState {
             Command::new(
                 Some(s2),
                 "Check PostgreSQL".into(),
-                "Verifikasi status database".into(),
+                "Verify database service status".into(),
                 "systemctl is-active postgresql".into(),
                 30,
                 5,

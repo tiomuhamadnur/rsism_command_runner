@@ -2,32 +2,39 @@ use crate::application::{evidence_service, history_service};
 use crate::export::txt_exporter::format_timestamp;
 use crate::state::AppState;
 use crate::ui::{
-    P, badge, card_frame, compact_button, h_rule, secondary_button, section_header, table_frame,
+    badge, card_frame, compact_button, h_rule, p, secondary_button, section_header, table_frame,
 };
 use egui::{Color32, Frame, Layout, RichText, ScrollArea, Stroke};
 
 pub fn show_tab(ui: &mut egui::Ui, state: &mut AppState) {
-    card_frame().show(ui, |ui| {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    card_frame(&ctx).show(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("RIWAYAT EKSEKUSI").size(13.5).strong().color(P.text));
+            ui.label(
+                RichText::new("EXECUTION HISTORY")
+                    .size(13.5)
+                    .strong()
+                    .color(pal.text),
+            );
             ui.separator();
             show_filters(ui, state);
             ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(compact_button("Bersihkan Lama")).clicked() {
+                if ui.add(compact_button(&ctx, "Prune Old")).clicked() {
                     history_service::prune_now(state);
                 }
-                if ui.add(compact_button("Muat Ulang")).clicked()
+                if ui.add(compact_button(&ctx, "Reload")).clicked()
                     && let Err(err) = history_service::reload_history(state)
                 {
                     state.log(
                         crate::domain::execution::LogLevel::Error,
-                        format!("Gagal memuat ulang riwayat: {err}"),
+                        format!("Failed to reload history: {err}"),
                     );
                 }
                 ui.label(
-                    RichText::new(format!("Maks {} terbaru", history_service::DEFAULT_RETENTION))
+                    RichText::new(format!("Max {} latest", history_service::DEFAULT_RETENTION))
                         .size(11.0)
-                        .color(P.text_muted),
+                        .color(pal.text_muted),
                 );
             });
         });
@@ -45,9 +52,21 @@ pub fn show_tab(ui: &mut egui::Ui, state: &mut AppState) {
         let body_h = (ui.available_height() - 10.0).max(200.0);
 
         if compact {
-            show_history_table(ui, state, &visible, selected_id.as_deref(), (body_h * 0.45).max(120.0));
+            show_history_table(
+                ui,
+                state,
+                &visible,
+                selected_id.as_deref(),
+                (body_h * 0.45).max(120.0),
+            );
             ui.add_space(8.0);
-            show_history_detail(ui, state, &visible, selected_id.as_deref(), (body_h * 0.52).max(120.0));
+            show_history_detail(
+                ui,
+                state,
+                &visible,
+                selected_id.as_deref(),
+                (body_h * 0.52).max(120.0),
+            );
         } else {
             ui.columns(2, |columns| {
                 show_history_table(
@@ -70,13 +89,14 @@ pub fn show_tab(ui: &mut egui::Ui, state: &mut AppState) {
 }
 
 fn show_filters(ui: &mut egui::Ui, state: &mut AppState) {
+    let ctx = ui.ctx().clone();
     let options = history_service::server_options(state);
     let mut selected = state.history_filters.server.clone();
     egui::ComboBox::from_id_salt("history_server_filter")
-        .selected_text(selected.as_deref().unwrap_or("Semua Server"))
+        .selected_text(selected.as_deref().unwrap_or("All Servers"))
         .width(130.0)
         .show_ui(ui, |ui| {
-            ui.selectable_value(&mut selected, None, "Semua Server");
+            ui.selectable_value(&mut selected, None, "All Servers");
             for name in &options {
                 ui.selectable_value(&mut selected, Some(name.clone()), name);
             }
@@ -88,7 +108,7 @@ fn show_filters(ui: &mut egui::Ui, state: &mut AppState) {
             .hint_text("YYYY-MM-DD")
             .desired_width(105.0),
     );
-    if state.history_filters.is_active() && ui.add(compact_button("Reset")).clicked() {
+    if state.history_filters.is_active() && ui.add(compact_button(&ctx, "Reset")).clicked() {
         state.history_filters.clear();
     }
 }
@@ -100,25 +120,47 @@ fn show_history_table(
     selected_id: Option<&str>,
     height: f32,
 ) {
-    table_frame().show(ui, |ui| {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    table_frame(&ctx).show(ui, |ui| {
         Frame::NONE
-            .fill(P.table_header)
+            .fill(pal.table_header)
             .inner_margin(egui::Margin::symmetric(8, 5))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.add_sized(
                         [135.0, 16.0],
-                        egui::Label::new(RichText::new("Waktu").size(11.0).strong().color(P.text_muted)),
+                        egui::Label::new(
+                            RichText::new("Time")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        ),
                     );
                     ui.add_sized(
                         [100.0, 16.0],
-                        egui::Label::new(RichText::new("Server").size(11.0).strong().color(P.text_muted)),
+                        egui::Label::new(
+                            RichText::new("Server")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        ),
                     );
                     ui.add_sized(
                         [70.0, 16.0],
-                        egui::Label::new(RichText::new("Status").size(11.0).strong().color(P.text_muted)),
+                        egui::Label::new(
+                            RichText::new("Status")
+                                .size(11.0)
+                                .strong()
+                                .color(pal.text_muted),
+                        ),
                     );
-                    ui.label(RichText::new("Ringkasan").size(11.0).strong().color(P.text_muted));
+                    ui.label(
+                        RichText::new("Summary")
+                            .size(11.0)
+                            .strong()
+                            .color(pal.text_muted),
+                    );
                 });
             });
         h_rule(ui);
@@ -132,9 +174,9 @@ fn show_history_table(
                     ui.add_space(20.0);
                     ui.vertical_centered(|ui| {
                         ui.label(
-                            RichText::new("Belum ada riwayat yang cocok.")
+                            RichText::new("No matching history records.")
                                 .size(12.0)
-                                .color(P.text_muted),
+                                .color(pal.text_muted),
                         );
                     });
                     return;
@@ -142,13 +184,13 @@ fn show_history_table(
                 for (i, record) in visible.iter().enumerate() {
                     let is_selected = selected_id == Some(record.id.as_str());
                     let bg = if is_selected {
-                        P.row_selected
+                        pal.row_selected
                     } else if i % 2 == 1 {
-                        P.surface_alt
+                        pal.surface_alt
                     } else {
-                        P.surface
+                        pal.surface
                     };
-                    let (fg, bbg) = status_colors(&record.status);
+                    let (fg, bbg) = status_colors(&ctx, &record.status);
                     let row = Frame::NONE
                         .fill(bg)
                         .inner_margin(egui::Margin::symmetric(8, 5))
@@ -159,7 +201,10 @@ fn show_history_table(
                                 ui.add_sized(
                                     [135.0, 18.0],
                                     egui::Label::new(
-                                        RichText::new(short_ts).size(11.0).monospace().color(P.text),
+                                        RichText::new(short_ts)
+                                            .size(11.0)
+                                            .monospace()
+                                            .color(pal.text),
                                     ),
                                 );
                                 ui.add_sized(
@@ -176,13 +221,13 @@ fn show_history_table(
                                 });
                                 ui.label(
                                     RichText::new(format!(
-                                        "OK {} / Gagal {} / Skip {}",
+                                        "OK {} / Fail {} / Skip {}",
                                         record.success_count,
                                         record.failed_count,
                                         record.skipped_count
                                     ))
                                     .size(10.5)
-                                    .color(P.text_muted),
+                                    .color(pal.text_muted),
                                 );
                             });
                         });
@@ -209,25 +254,31 @@ fn show_history_detail(
     selected_id: Option<&str>,
     height: f32,
 ) {
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
     let selected = selected_id.and_then(|id| visible.iter().find(|r| r.id == id));
-    section_header(ui, "Detail Eksekusi", None);
+    section_header(ui, "Execution Details", None);
     let Some(record) = selected else {
         ui.label(
-            RichText::new("Pilih baris di tabel untuk melihat detail output.")
-                .color(P.text_muted),
+            RichText::new("Select a row from the table to view output details.")
+                .color(pal.text_muted),
         );
         return;
     };
 
     Frame::NONE
-        .fill(P.surface_alt)
-        .stroke(Stroke::new(1.0, P.border))
+        .fill(pal.surface_alt)
+        .stroke(Stroke::new(1.0, pal.border))
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(10.0)
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(RichText::new(&record.server_name_snapshot).strong().size(14.0));
+                    ui.label(
+                        RichText::new(&record.server_name_snapshot)
+                            .strong()
+                            .size(14.0),
+                    );
                     ui.label(
                         RichText::new(format!(
                             "{}@{}:{}",
@@ -235,21 +286,24 @@ fn show_history_detail(
                         ))
                         .size(11.5)
                         .monospace()
-                        .color(P.text_muted),
+                        .color(pal.text_muted),
                     );
                     ui.label(
                         RichText::new(format!(
-                            "Mulai: {}  |  Selesai: {}",
+                            "Start: {}  |  End: {}",
                             format_timestamp(Some(&record.started_at)),
                             format_timestamp(record.finished_at.as_deref())
                         ))
                         .size(11.0)
-                        .color(P.text_muted),
+                        .color(pal.text_muted),
                     );
                 });
                 ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
                     let id = record.id.clone();
-                    if ui.add(secondary_button("Ekspor Evidence TXT")).clicked() {
+                    if ui
+                        .add(secondary_button(&ctx, "Export Evidence TXT"))
+                        .clicked()
+                    {
                         evidence_service::request_evidence_export(state, &id);
                     }
                 });
@@ -269,10 +323,12 @@ fn show_history_detail(
 }
 
 fn show_item(ui: &mut egui::Ui, item: &crate::storage::execution_repository::ExecutionItemRecord) {
-    let (fg, bg) = status_colors(&item.status);
+    let ctx = ui.ctx().clone();
+    let pal = p(&ctx);
+    let (fg, bg) = status_colors(&ctx, &item.status);
     Frame::NONE
-        .fill(P.term_bg)
-        .stroke(Stroke::new(1.0, P.term_border))
+        .fill(pal.term_bg)
+        .stroke(Stroke::new(1.0, pal.term_border))
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(10.0)
         .show(ui, |ui| {
@@ -281,7 +337,7 @@ fn show_item(ui: &mut egui::Ui, item: &crate::storage::execution_repository::Exe
                     RichText::new(&item.command_name_snapshot)
                         .strong()
                         .size(12.0)
-                        .color(P.term_text),
+                        .color(pal.term_text),
                 );
                 badge(ui, &item.status.to_uppercase(), fg, bg);
                 ui.label(
@@ -293,7 +349,7 @@ fn show_item(ui: &mut egui::Ui, item: &crate::storage::execution_repository::Exe
                             .unwrap_or_else(|| "-".into())
                     ))
                     .size(11.0)
-                    .color(P.term_muted),
+                    .color(pal.term_muted),
                 );
             });
             ui.label(
@@ -306,7 +362,7 @@ fn show_item(ui: &mut egui::Ui, item: &crate::storage::execution_repository::Exe
                 ui.label(
                     RichText::new(&item.stdout)
                         .font(egui::FontId::monospace(11.0))
-                        .color(P.term_text),
+                        .color(pal.term_text),
                 );
             }
             if !item.stderr.is_empty() {
@@ -321,11 +377,12 @@ fn show_item(ui: &mut egui::Ui, item: &crate::storage::execution_repository::Exe
     ui.add_space(6.0);
 }
 
-fn status_colors(status: &str) -> (Color32, Color32) {
+fn status_colors(ctx: &egui::Context, status: &str) -> (Color32, Color32) {
+    let pal = p(ctx);
     match status.to_ascii_lowercase().as_str() {
-        "success" | "completed" => (P.success, P.success_soft),
-        "failed" | "error" => (P.danger, P.danger_soft),
-        "partial" | "cancelled" | "skipped" | "timeout" => (P.warning, P.warning_soft),
-        _ => (P.info, P.info_soft),
+        "success" | "completed" => (pal.success, pal.success_soft),
+        "failed" | "error" => (pal.danger, pal.danger_soft),
+        "partial" | "cancelled" | "skipped" | "timeout" => (pal.warning, pal.warning_soft),
+        _ => (pal.info, pal.info_soft),
     }
 }

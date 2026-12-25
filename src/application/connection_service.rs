@@ -20,7 +20,7 @@ pub fn request_test_connection(state: &mut AppState) {
         }
     };
     if targets.is_empty() {
-        state.log(LogLevel::Warning, "Pilih server terlebih dahulu.");
+        state.log(LogLevel::Warning, "Select a server first.");
         return;
     }
     let ids: Vec<String> = targets.iter().map(|s| s.id.clone()).collect();
@@ -32,7 +32,7 @@ pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
         return;
     }
     if state.db.is_none() {
-        state.log(LogLevel::Error, "Database tidak tersedia.");
+        state.log(LogLevel::Error, "Database is not available.");
         return;
     }
 
@@ -44,7 +44,7 @@ pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
         if !server.enabled {
             state.log(
                 LogLevel::Warning,
-                format!("Server {} sedang dinonaktifkan.", server.name),
+                format!("Server {} is disabled.", server.name),
             );
             continue;
         }
@@ -67,7 +67,7 @@ pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
                     server.id.clone(),
                     server.name.clone(),
                     format!(
-                        "Password SSH belum disimpan untuk {} (simpan password di Edit Server).",
+                        "SSH password is not saved for {} (save password in Edit Server).",
                         server.name
                     ),
                 );
@@ -138,7 +138,7 @@ pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
                 Err(err) => {
                     let _ = tx.send(TestConnectionOutcome::Failed {
                         server_id,
-                        message: format!("Gagal menyiapkan runtime SSH: {err}"),
+                        message: format!("Failed to initialize SSH runtime: {err}"),
                     });
                     return;
                 }
@@ -172,7 +172,7 @@ pub fn request_test_servers(state: &mut AppState, server_ids: &[String]) {
                             },
                             Err(err) => {
                                 let message = err.user_message();
-                                if message.starts_with("Host key berubah")
+                                if message.starts_with("Host key changed")
                                     && let Ok(inspection) = client::read_host_key(
                                         &host,
                                         port,
@@ -265,11 +265,11 @@ fn apply_outcome(state: &mut AppState, outcome: TestConnectionOutcome) {
                 LogLevel::Success,
                 server_id,
                 server_name,
-                format!("Test Connection berhasil: {username}@{address} (host key {fingerprint})."),
+                format!("Test Connection succeeded: {username}@{address} (host key {fingerprint})."),
             );
         }
         TestConnectionOutcome::Failed { server_id, message } => {
-            let offline = message.contains("tidak dapat dijangkau") || message.contains("timeout");
+            let offline = message.contains("unreachable") || message.contains("timeout");
             let server_name = state
                 .servers
                 .iter_mut()
