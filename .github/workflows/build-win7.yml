@@ -44,6 +44,50 @@ jobs:
             --target x86_64-win7-windows-msvc `
             -Z build-std=std,panic_abort
 
+      - name: Verify PE imports are Windows 7 compatible
+        shell: pwsh
+        run: |
+          $exe = "target\x86_64-win7-windows-msvc\release\rim-command-runner.exe"
+          python -c @"
+          import struct, sys
+          with open(r'$exe', 'rb') as f:
+              data = f.read()
+          pe_off = struct.unpack_from('<I', data, 0x3C)[0]
+          num_sec = struct.unpack_from('<H', data, pe_off + 6)[0]
+          opt_size = struct.unpack_from('<H', data, pe_off + 20)[0]
+          opt_off = pe_off + 24
+          is_pe32_plus = struct.unpack_from('<H', data, opt_off)[0] == 0x20B
+          dd_off = opt_off + (112 if is_pe32_plus else 96)
+          imp_rva, _ = struct.unpack_from('<II', data, dd_off + 8)
+          sec_off = opt_off + opt_size
+          secs = []
+          for i in range(num_sec):
+              s = sec_off + i * 40
+              va, vsz, rptr, rsz = struct.unpack_from('<IIII', data, s + 12)
+              secs.append((va, max(vsz, rsz), rptr))
+          def r2o(rva):
+              for va, sz, rptr in secs:
+                  if va <= rva < va + sz:
+                      return rptr + (rva - va)
+              return None
+          off = r2o(imp_rva)
+          dlls = set()
+          while True:
+              _, _, _, name_rva, _ = struct.unpack_from('<IIIII', data, off)
+              if name_rva == 0:
+                  break
+              noff = r2o(name_rva)
+              end = data.index(b'\x00', noff)
+              dlls.add(data[noff:end].decode('ascii', 'replace').lower())
+              off += 20
+          print('Imported DLLs:', sorted(dlls))
+          forbidden = [d for d in sorted(dlls) if d in ('combase.dll', 'bcryptprimitives.dll', 'shcore.dll') or d.startswith('api-ms-win-')]
+          if forbidden:
+              print('ERROR: Win8+ DLL imports detected:', forbidden, file=sys.stderr)
+              sys.exit(1)
+          print('OK: No Win8+ DLL imports detected.')
+          "@
+
       - name: Package portable zip & SHA-256 checksum
         shell: pwsh
         run: |
